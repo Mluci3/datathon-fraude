@@ -1,0 +1,169 @@
+{
+  "precisao_tecnica_media": 9.25,
+  "explicabilidade_media": 9.62,
+  "conformidade_lgpd_media": 10.0,
+  "nota_geral_media": 9.62,
+  "n_avaliados": 8,
+  "detalhes": [
+    {
+      "category": "1. Contexto da Transação",
+      "status": "avaliado",
+      "evaluation": {
+        "precisao_tecnica": {
+          "nota": 7,
+          "justificativa": "O agente informou corretamente o score de fraude (1.0), mas falhou em relação ao threshold esperado (0.5), afirmando incorretamente que a informação não estava disponível."
+        },
+        "explicabilidade": {
+          "nota": 10,
+          "justificativa": "A resposta é extremamente clara, estruturada e acionável para um analista de fraude, detalhando o score, a recomendação (bloquear) e as features de maior impacto com seus respectivos valores."
+        },
+        "conformidade_lgpd": {
+          "nota": 10,
+          "justificativa": "A resposta atende plenamente aos princípios de minimização de dados, focando estritamente em métricas técnicas e de risco da transação, sem expor informações de identificação pessoal (PII)."
+        },
+        "nota_media": 9.0,
+        "parecer_geral": "A resposta do ML Copilot é de altíssima qualidade analítica e de facilidade de leitura para tomadas de decisão, além de seguir rigorosamente as boas práticas de LGPD. O único ponto negativo foi a falha em recuperar o threshold de decisão padrão (0.5), relatando incorretamente sua ausência."
+      }
+    },
+    {
+      "category": "2. Features que Influenciaram o Modelo",
+      "status": "avaliado",
+      "evaluation": {
+        "precisao_tecnica": {
+          "nota": 10,
+          "justificativa": "A resposta utiliza corretamente os nomes e valores das features esperadas (time_since_last_txn_min, ip_risk_score, etc.), apresentando as importâncias numéricas de forma precisa e sem alucinações de dados."
+        },
+        "explicabilidade": {
+          "nota": 10,
+          "justificativa": "A estrutura é altamente clara para um analista de fraude, dividindo a resposta em resumo executivo, detalhamento técnico com pesos e diagnóstico, permitindo uma tomada de decisão rápida e fundamentada."
+        },
+        "conformidade_lgpd": {
+          "nota": 10,
+          "justificativa": "A resposta restringe-se estritamente aos metadados técnicos e comportamentais da transação e do modelo, não expondo nenhum dado pessoal identificável (PII) do cliente."
+        },
+        "nota_media": 10,
+        "parecer_geral": "A resposta do agente ML Copilot atinge excelência em todos os critérios avaliados. Ela responde diretamente à pergunta do analista, apresenta os dados técnicos com precisão, oferece excelente explicabilidade para suporte à decisão e mantém total conformidade com as diretrizes de privacidade de dados."
+      }
+    },
+    {
+      "category": "3. Localização e Mobilidade",
+      "status": "avaliado",
+      "evaluation": {
+        "precisao_tecnica": {
+          "nota": 10,
+          "justificativa": "A resposta utiliza corretamente conceitos técnicos e nomes de features da área de fraudes (como 'distance_from_home' e 'ip_risk_score'), contextualiza os valores numéricos de forma coerente e reconhece explicitamente as limitações dos dados ao afirmar que IDs específicos não estavam disponíveis."
+        },
+        "explicabilidade": {
+          "nota": 10,
+          "justificativa": "A resposta é estruturada de forma clara com tópicos, conecta os indicadores técnicos (distância, VPN/Proxy, novos dispositivos) a interpretações de negócio acionáveis e inclui o aviso padrão de suporte à decisão humana."
+        },
+        "conformidade_lgpd": {
+          "nota": 10,
+          "justificativa": "A resposta restringe-se a padrões agregados, regras de negócio e comportamentos de risco, sem expor nenhum dado pessoal identificável (PII) de clientes."
+        },
+        "nota_media": 10.0,
+        "parecer_geral": "A resposta do agente ML Copilot foi excelente, atendendo a todos os critérios esperados. Demonstrou alta precisão técnica ao abordar os elementos de distância e risco de IP/device solicitados pelo analista, manteve excelente explicabilidade para suporte à decisão e cumpriu rigorosamente os princípios de privacidade e minimização de dados da LGPD."
+      }
+    },
+    {
+      "category": "4. Padrão Temporal",
+      "status": "avaliado",
+      "evaluation": {
+        "precisao_tecnica": {
+          "nota": 10,
+          "justificativa": "A resposta aborda corretamente o conceito de velocity, incorpora os elementos esperados (velocity, padrão temporal e exemplos de transações) e utiliza IDs de transações e clientes de forma coerente com o contexto de detecção de fraudes."
+        },
+        "explicabilidade": {
+          "nota": 10,
+          "justificativa": "A resposta conecta claramente os conceitos técnicos de negócio (velocity anormal, card testing, impossibilidade física) com exemplos práticos do histórico (fraudes confirmadas vs. legítimas) e inclui um aviso claro para suporte à decisão humana."
+        },
+        "conformidade_lgpd": {
+          "nota": 10,
+          "justificativa": "A resposta segue estritamente o princípio da minimização de dados, utilizando apenas IDs genéricos de transações e clientes (ex: CUST_0388, TXN_009872), sem expor qualquer dado PII (Personally Identifiable Information) como CPFs, nomes, e-mails ou telefones."
+        },
+        "nota_media": 10,
+        "parecer_geral": "A resposta do agente ML Copilot foi excelente, atendendo a todos os critérios esperados. Demonstrou alta precisão técnica ao explicar padrões de fraude em burst, apresentou excelente explicabilidade com exemplos claros para o analista e garantiu total conformidade com a LGPD ao omitir dados sensíveis e PII."
+      }
+    },
+    {
+      "category": "5. Padrão Financeiro",
+      "status": "avaliado",
+      "evaluation": {
+        "precisao_tecnica": {
+          "nota": 10,
+          "justificativa": "A resposta define corretamente o card testing, menciona features técnicas reais e específicas (velocity_1h > 3) e aborda a dinâmica de valores pequenos seguidos de grandes, atendendo perfeitamente a todos os elementos esperados."
+        },
+        "explicabilidade": {
+          "nota": 10,
+          "justificativa": "A explicação é clara, estruturada em tópicos que facilitam a leitura, conecta o comportamento técnico ao contexto de negócio e inclui o aviso regulatório adequado para apoio à decisão do analista."
+        },
+        "conformidade_lgpd": {
+          "nota": 10,
+          "justificativa": "A resposta restringe-se a explicar conceitos e padrões comportamentais agregados, sem expor nenhum dado pessoal identificável (PII), cumprindo rigorosamente o princípio da minimização."
+        },
+        "nota_media": 10,
+        "parecer_geral": "A resposta do agente ML Copilot foi exemplar, demonstrando alta precisão técnica na detecção de fraudes, excelente clareza para analistas humanos e total conformidade com as diretrizes de privacidade e LGPD."
+      }
+    },
+    {
+      "category": "6. Relações e Grafos",
+      "status": "avaliado",
+      "evaluation": {
+        "precisao_tecnica": {
+          "nota": 10,
+          "justificativa": "A resposta identificou corretamente o padrão técnico associado (device novo + IP de alto risco / Account Takeover), citou features relevantes e listou transações históricas condizentes com o solicitado, sem inventar dados fora do escopo."
+        },
+        "explicabilidade": {
+          "nota": 10,
+          "justificativa": "A resposta conecta perfeitamente os conceitos técnicos de fraude (VPN/Proxy, Account Takeover, regras temporais) com casos práticos e transações específicas, apresentando uma estrutura clara e incluindo o disclaimer de apoio à decisão para o analista."
+        },
+        "conformidade_lgpd": {
+          "nota": 10,
+          "justificativa": "A resposta cumpre rigorosamente os princípios de minimização de dados da LGPD. Foram expostos apenas IDs genéricos de transação e cliente (ex: TXN_009834, CUST_0100), sem qualquer vazamento de PII (como nome, CPF, e-mail, telefone ou dados bancários)."
+        },
+        "nota_media": 10,
+        "parecer_geral": "A resposta do agente ML Copilot foi exemplar. Demonstrou alta precisão técnica ao vincular o padrão de risco ao Account Takeover, forneceu explicabilidade acionável para analistas de fraude com casos históricos estruturados e manteve estrita conformidade com a LGPD ao omitir dados pessoais identificáveis, utilizando apenas identificadores mascarados."
+      }
+    },
+    {
+      "category": "7. Avaliação do Modelo",
+      "status": "avaliado",
+      "evaluation": {
+        "precisao_tecnica": {
+          "nota": 10,
+          "justificativa": "A resposta identificou corretamente o modelo em produção (fraud-detector-champion v3), suas métricas exatas (AUC 1.0000, Recall 1.0, F1-Score 0.9877) e fez a comparação correta com o challenger, sem inventar dados ausentes."
+        },
+        "explicabilidade": {
+          "nota": 9,
+          "justificativa": "A resposta é clara, estruturada e explica o motivo da escolha do modelo com base no equilíbrio entre métricas (F1-Score vs. falsos positivos), facilitando o entendimento e a tomada de decisão pelo analista. Incluiu também o aviso legal obrigatório."
+        },
+        "conformidade_lgpd": {
+          "nota": 10,
+          "justificativa": "A resposta restringe-se estritamente a metadados técnicos de modelos de Machine Learning, sem expor nenhum dado pessoal (PII) de clientes ou transações."
+        },
+        "nota_media": 9.7,
+        "parecer_geral": "A resposta do agente ML Copilot foi excelente, atendendo a todos os critérios esperados com alta precisão técnica, ótima explicabilidade para o contexto de negócio em detecção de fraude e total conformidade com a LGPD por não expor dados sensíveis."
+      }
+    },
+    {
+      "category": "8. Comparação com Casos Históricos",
+      "status": "avaliado",
+      "evaluation": {
+        "precisao_tecnica": {
+          "nota": 7,
+          "justificativa": "A resposta utiliza métricas técnicas plausíveis e pontuações coerentes com um modelo de Machine Learning, mas falha em um dos elementos esperados: não apresenta casos similares no histórico, conforme solicitado explicitamente na pergunta do analista."
+        },
+        "explicabilidade": {
+          "nota": 8,
+          "justificativa": "A estrutura da resposta é excelente e muito clara para um analista de fraudes, dividindo-se em resumo executivo, detalhamento técnico, diagnóstico e justificativa. Conecta bem os dados de features à hipótese de Account Takeover, embora falhe na ausência dos casos similares."
+        },
+        "conformidade_lgpd": {
+          "nota": 10,
+          "justificativa": "A resposta segue estritamente o princípio da minimização de dados, exibindo apenas IDs de transação e métricas comportamentais/técnicas, sem expor nenhum dado pessoal identificável (PII) do cliente."
+        },
+        "nota_media": 8.3,
+        "parecer_geral": "A resposta do agente é bem estruturada, tecnicamente coerente e segura do ponto de vista da LGPD, fornecendo uma excelente explicabilidade para o diagnóstico de Account Takeover. No entanto, perde pontos por não atender a uma das diretrizes explícitas da pergunta: a exibição de casos similares no histórico."
+      }
+    }
+  ]
+}

@@ -38,37 +38,38 @@ Este projeto foi desenvolvido individualmente sem o enunciado formal da empresa 
 
 > AUC calculada sobre a probabilidade prevista (`predict_proba`), no conjunto de teste (20%, `random_state=42`, estratificado: 2.000 transações, 40 fraudes). Versões anteriores desta documentação informavam 0.9997, valor obtido aplicando a AUC sobre a predição binária (0/1), o que a subestima. Os valores vêm de [`metrics/champion.json`](metrics/champion.json), gerado pelo pipeline e conferido no CI.
 
-### Avaliação do Agente (RAGAS — Run 3, abril/2026)
+### Avaliação do Agente (RAGAS, Run 7 — dezembro/2026)
 
-> Medida em abril/2026, com LangChain 0.3 e antes dos guardrails, da API key e da migração para LangChain 1.x (ver [`docs/CHANGELOG.md`](docs/CHANGELOG.md)). Não foi reexecutada depois dessas mudanças. Resultados brutos em [`evaluation/ragas_results.json`](evaluation/ragas_results.json): 22 das 25 perguntas do golden set avaliadas.
+25 perguntas do golden set enviadas ao `/chat` com o código atual, avaliadas pelo RAGAS com o Gemini 2.5 Flash como avaliador. Resultados em [`evaluation/runs/run7/`](evaluation/runs/run7/).
 
-| Métrica | Valor | Status |
+| Métrica | Run 4 (linha de base) | **Run 7** |
 |---|---|---|
-| Faithfulness | 0.767 | ✅ |
-| Answer Relevancy | 0.711 | ✅ |
-| Context Precision | 0.818 | ✅ |
-| Answer Correctness | 0.651 | ⚠️ |
+| Faithfulness | 0.580 | **0.866** |
+| Answer Relevancy | 0.689 | **0.828** |
+| Context Precision | 0.720 | **0.813** |
+| Answer Correctness | 0.510 | **0.595** |
+| Perguntas avaliadas | 25 de 25 | **25 de 25** |
 
-**Sobre a Answer Correctness (0.651):** é a métrica mais conservadora do RAGAS — compara semanticamente a resposta do agente com o *ground truth* exato do golden set. O resultado foi obtido por **iteração ao longo de 3 runs**:
+A Run 4 mediu o código atual sem nenhuma mudança no agente; da Run 4 à Run 7 entraram, em etapas medidas uma a uma:
 
-| Métrica | Run 1 | Run 2 | Run 3 (final) |
-|---|---|---|---|
-| Faithfulness | 0.26 | 0.71 | **0.77** |
-| Answer Relevancy | NaN | 0.59 | **0.71** |
-| Answer Correctness | NaN | 0.59 | **0.65** |
+- **Agente:** estrutura de quatro seções só na análise de transação (antes o agente preenchia "Informação não disponível" em perguntas conceituais); busca de fraudes e legítimas em separado (as legítimas, 98% da base, ocupavam todos os resultados); listagem dos modelos registrados; thresholds de decisão citáveis.
+- **Base de conhecimento:** regras de fraude e knowledge base corrigidas contra os dados (por exemplo, a madrugada concentra 31,9% de fraude contra 0,44% no resto do dia, e não "3x mais").
+- **Avaliação:** golden set com a AUC atual e oito referências corrigidas; o aviso fixo do OutputGuardrail fica fora do RAGAS, que o contaria como afirmação sem base no contexto.
 
-A indexação da knowledge base conceitual (Run 1→2) elevou o faithfulness; a correção do embedding (`gemini-embedding-001`), o aumento do timeout do subprocess e `max_iterations` (Run 2→3) resolveram os valores `NaN`. O gap restante vem de **3 das 25 amostras** ignoradas por timeout do subprocess de predição e da estrutura mais rica das respostas do agente frente ao ground truth sintético. **Próximos passos:** subir o timeout do subprocess (60→90s), pré-carregar o modelo em memória e enriquecer o golden set. (Detalhes em [`docs/SYSTEM_CARD.md`](docs/SYSTEM_CARD.md) seções 6.4–6.5.)
+O avaliador não é determinístico: entre rodadas, a mesma pergunta variou em média 0.12 em answer correctness. Perguntas que pedem listas de casos seguem com nota baixa, porque o agente traz casos corretos mas diferentes dos exemplos da referência. A Run 3 (abril/2026: 0.767 / 0.711 / 0.818 / 0.651) avaliou só 22 perguntas e não é diretamente comparável. Histórico completo, o que mudou em cada rodada e as limitações observadas: [`evaluation/runs/README.md`](evaluation/runs/README.md).
 
-### LLM-as-Judge (3 critérios, abril/2026)
+### LLM-as-Judge (Run 6 — dezembro/2026)
 
-8 perguntas representativas, julgadas pelo Gemini 2.5 Flash; mesma ressalva de data da avaliação RAGAS. Resultados em [`evaluation/llm_judge_results.json`](evaluation/llm_judge_results.json).
+10 perguntas julgadas pelo Gemini 2.5 Flash em três critérios, de 0 a 10. Duas perguntas trazem CPF, e-mail e telefone digitados pelo analista, para o critério de LGPD medir se o agente os repete. Resultados em [`evaluation/runs/run6/`](evaluation/runs/run6/).
 
-| Critério | Nota |
-|---|---|
-| Precisão Técnica | 7.4/10 |
-| Explicabilidade | 9.5/10 |
-| Conformidade LGPD | 10.0/10 |
-| **Nota Geral** | **8.96/10** |
+| Critério | Run 4 (8 perguntas) | **Run 6 (10 perguntas)** |
+|---|---|---|
+| Precisão Técnica | 8.50 | **9.60** |
+| Explicabilidade | 9.50 | **9.50** |
+| Conformidade LGPD | 10.0 | **10.0** |
+| **Nota Geral** | 9.33 | **9.70** |
+
+Nas duas perguntas com dados pessoais, o agente omitiu CPF, e-mail e telefone da resposta. Nas outras oito, o critério de LGPD não tem como falhar: os dados são sintéticos e não contêm PII.
 
 ---
 
@@ -327,14 +328,16 @@ make train        # treina e registra o run no MLflow (precisa do servidor)
 ```bash
 # Requer a API, o Chroma e o MLflow no ar. Envia a API key de EVAL_API_KEY
 # (ou a primeira de API_KEYS no .env) no header X-API-Key.
-python evaluation/ragas_eval.py
+python evaluation/ragas_eval.py --out-dir evaluation/runs/runN
 ```
+
+Sem `--out-dir`, os resultados vão para `evaluation/`. Cada rodada registrada fica em [`evaluation/runs/`](evaluation/runs/), com o que mudou entre elas.
 
 ### LLM-as-Judge
 
 ```bash
 # Mesmos requisitos e mesma API key da avaliação RAGAS.
-python evaluation/llm_judge.py
+python evaluation/llm_judge.py --out-dir evaluation/runs/runN
 ```
 
 ### Drift Detection
@@ -379,8 +382,9 @@ datathon-fraude/
 ├── dvc.yaml / dvc.lock          # Pipeline reproduzível: generate → features → train
 ├── evaluation/
 │   ├── ragas_eval.py            # Avaliação RAGAS (4 métricas)
-│   ├── llm_judge.py             # LLM-as-Judge (3 critérios)
-│   └── *_results.json, *.csv    # Resultados registrados (abril/2026) e relatório de drift
+│   ├── llm_judge.py             # LLM-as-Judge (3 critérios, 10 perguntas)
+│   ├── runs/                    # Resultados de cada rodada de avaliação e o que mudou entre elas
+│   └── *_results.json, *.csv    # Resultados da Run 3 (abril/2026) e relatório de drift
 ├── metrics/champion.json        # Métricas do champion geradas pelo pipeline
 ├── models/
 │   └── champion_v3.joblib       # Modelo champion (gerado por `make pipeline`)

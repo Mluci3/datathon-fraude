@@ -204,7 +204,7 @@ Para outra transação, a função `explain_prediction(transaction, model)` rece
 | **Run ID (v3 — Production)** | `fe09a6fca4ef499f86ba57cda879d8fe` |
 | **Run ID (v2)** | `8ba5fa1325e8437c8d2e9ad59a5b17e7` |
 | **Run ID (v1)** | `9723e431e03e48c0bcdf48541ebb70b0` |
-| **Model Registry** | `fraud-detector-champion`, versão 3, tag `stage=production` (sem stage do MLflow) |
+| **Model Registry** | `fraud-detector-champion`, versão 3, tag `stage=production` (sem stage do MLflow). As versões 1 e 2 têm `stage=archived` desde 07/12/2026; antes, as três tinham `stage=production`, o que fazia o agente listar a AUC das três como "em produção" |
 | **Dataset versão** | enriched-v2 (o run registra o nome da versão; os hashes estão no `dvc.lock`) |
 | **Artefatos registrados** | modelo (flavor sklearn), métricas e parâmetros; nenhum outro artefato |
 | **Reprodução** | `make pipeline` gera `models/champion_v3.joblib` com predições idênticas às do modelo v3 do registry (conferido em 06/12/2026) |
