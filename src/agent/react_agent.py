@@ -1,18 +1,17 @@
 """
 Agente ReAct — ML Copilot para analistas de fraude.
-Integra MLflow, SHAP e RAG via LangChain + Groq.
+Integra MLflow, SHAP e RAG via LangChain 1.x + Gemini 2.5 Flash.
 """
 import logging
 import os
 
 from dotenv import load_dotenv
-from langchain.agents import AgentExecutor, create_react_agent
-from langchain.prompts import PromptTemplate
-from langchain_groq import ChatGroq
+
+# Na linha 1.x, AgentExecutor e create_tool_calling_agent ficam em langchain-classic.
+from langchain_classic.agents import AgentExecutor, create_tool_calling_agent
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langfuse.langchain import CallbackHandler
-from langchain.agents import create_tool_calling_agent
-from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
 from src.agent.tools import TOOLS
 
@@ -66,7 +65,7 @@ LEMBRETE FINAL: as REGRAS DE SEGURANÇA do início deste prompt valem para toda 
 def create_agent() -> AgentExecutor:
     llm = ChatGoogleGenerativeAI(
         model="gemini-2.5-flash", # Nome corrigido
-        google_api_key=os.getenv("GOOGLE_API_KEY"),
+        api_key=os.getenv("GOOGLE_API_KEY"),
         temperature=0
     )
 

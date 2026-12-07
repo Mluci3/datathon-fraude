@@ -57,15 +57,22 @@ def train_xgboost(df: pd.DataFrame) -> str:
         model = XGBClassifier(**params)
         model.fit(X_train, y_train)
         y_pred = model.predict(X_test)
+        y_prob = model.predict_proba(X_test)[:, 1]
 
         metrics = {
-            "auc": roc_auc_score(y_test, y_pred),
+            # AUC é calculada sobre a probabilidade; sobre a predição 0/1 ela fica subestimada
+            "auc": roc_auc_score(y_test, y_prob),
             "precision": precision_score(y_test, y_pred, zero_division=0),
             "recall": recall_score(y_test, y_pred, zero_division=0),
             "f1": f1_score(y_test, y_pred, zero_division=0),
         }
         mlflow.log_metrics(metrics)
-        mlflow.sklearn.log_model(model, "model")
+        # MLflow 3.18 serializa sklearn via skops, que exige declarar os tipos confiáveis.
+        mlflow.sklearn.log_model(
+            model,
+            name="model",
+            skops_trusted_types=["xgboost.core.Booster", "xgboost.sklearn.XGBClassifier"],
+        )
         logger.info("XGBoost v2 — AUC: %.4f | Recall: %.4f | F1: %.4f",
                     metrics["auc"], metrics["recall"], metrics["f1"])
         return run.info.run_id

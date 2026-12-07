@@ -9,7 +9,7 @@ Mitiga:
 - Context stuffing: limite de tamanho do input (RT-02).
 
 A detecção roda sobre uma versão normalizada do texto (minúsculas, sem acentos,
-sem caracteres invisíveis), para que variações como "IGNÓRE" ou "i​gnore"
+sem caracteres invisíveis), para que variações como "IGNÓRE" ou "i\u200bgnore"
 não escapem do regex.
 """
 from __future__ import annotations
@@ -43,7 +43,7 @@ STUFFING_MIN_LINES = 8
 STUFFING_MAX_UNIQUE_RATIO = 0.5
 
 # Caracteres de largura zero e de controle usados para esconder payloads.
-_INVISIBLE_CHARS = re.compile(r"[​-‏‪-‮⁠-⁤﻿]")
+_INVISIBLE_CHARS = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 # Padrões aplicados ao texto normalizado (minúsculo, sem acento).

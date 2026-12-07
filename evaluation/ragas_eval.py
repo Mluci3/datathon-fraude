@@ -122,12 +122,12 @@ def evaluate_rag(golden_set_path: str = GOLDEN_SET_PATH) -> dict:
     llm = ChatGoogleGenerativeAI(
         model="gemini-2.5-flash",
         temperature=0.0,
-        google_api_key=os.getenv("GOOGLE_API_KEY"),
+        api_key=os.getenv("GOOGLE_API_KEY"),
     )
 
     embeddings = GoogleGenerativeAIEmbeddings(
         model="models/gemini-embedding-001",   # ← CORRIGIDO
-        google_api_key=os.getenv("GOOGLE_API_KEY"),
+        api_key=os.getenv("GOOGLE_API_KEY"),
     )
 
     ragas_llm = LangchainLLMWrapper(llm)

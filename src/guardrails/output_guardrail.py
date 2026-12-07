@@ -121,8 +121,9 @@ class _PresidioRedactor:
     def __init__(self, patterns: dict[str, list[tuple[str, str, float]]]):
         from presidio_analyzer import Pattern, PatternRecognizer
         from presidio_anonymizer import AnonymizerEngine
-        from presidio_anonymizer.entities import OperatorConfig
+        from presidio_anonymizer.entities import OperatorConfig, RecognizerResult
 
+        self._result_cls = RecognizerResult
         self.recognizers = [
             PatternRecognizer(
                 supported_entity=entity,
@@ -146,7 +147,9 @@ class _PresidioRedactor:
             results.extend(recognizer.analyze(text, entities=recognizer.supported_entities))
         if not results:
             return text, Counter()
-        anonymized = self.anonymizer.anonymize(text=text, analyzer_results=results, operators=self.operators)
+        # O anonymizer tem sua própria classe RecognizerResult; converte explicitamente.
+        converted = [self._result_cls(r.entity_type, r.start, r.end, r.score) for r in results]
+        anonymized = self.anonymizer.anonymize(text=text, analyzer_results=converted, operators=self.operators)
         counts = Counter(item.entity_type for item in anonymized.items)
         return anonymized.text, counts
 

@@ -8,7 +8,7 @@ import os
 
 import mlflow
 from dotenv import load_dotenv
-from langchain.tools import Tool
+from langchain_core.tools import Tool
 from pydantic import ValidationError
 
 from src.agent.rag_pipeline import (
@@ -116,7 +116,7 @@ print(json.dumps(result))
 """
         result = subprocess.run(
             [sys.executable, "-c", script, transaction_id],
-            capture_output=True, text=True, timeout=60
+            capture_output=True, text=True, timeout=60, check=False,
         )
 
         if result.returncode != 0:
@@ -152,7 +152,7 @@ print(json.dumps(result))
         )
         return output
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — tool nunca derruba o agente; erro vai para o log
         logger.error("Erro em explain_prediction_fn: %s", e)
         return "Erro interno ao analisar a transação."
 
@@ -192,7 +192,7 @@ def _query_model_registry_fn(input_str: str) -> str:
             )
         return output
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — tool nunca derruba o agente; erro vai para o log
         logger.error("Erro em query_model_registry_fn: %s", e)
         return "Erro interno ao consultar o Model Registry."
 
@@ -230,7 +230,8 @@ def _query_transactions_fn(input_str: str) -> str:
                 {"text": kb_results["documents"][0][i], "relevance": round(1 - kb_results["distances"][0][i], 3)}
                 for i in range(len(kb_results["ids"][0]))
             ] if kb_results["ids"][0] else []
-        except Exception:
+        except Exception as e:  # noqa: BLE001 — knowledge base é opcional; segue só com casos similares
+            logger.warning("Knowledge base indisponível: %s", e)
             kb_docs = []
 
         output = f"CASOS SIMILARES para: '{query}'\n\n"
@@ -269,7 +270,7 @@ def _query_transactions_fn(input_str: str) -> str:
 
         return output
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — tool nunca derruba o agente; erro vai para o log
         logger.error("Erro em query_transactions_fn: %s", e)
         return "Erro interno ao buscar transações."
 

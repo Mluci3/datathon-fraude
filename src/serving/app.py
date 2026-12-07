@@ -161,7 +161,7 @@ def chat(request: ChatRequest):
             contexts=[output_guardrail.redact(c).text for c in collector.contexts],
             timestamp=datetime.now().isoformat(),
         )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — detalhe só no log; cliente recebe mensagem genérica
         logger.error("Erro no chat: %s", e)
         raise HTTPException(status_code=500, detail="Erro interno ao processar a requisição.")
 
@@ -206,8 +206,11 @@ print(json.dumps({{"score": round(score, 4)}}))
     try:
         result = subprocess.run(
             [sys.executable, "-c", script, transaction_id],
-            capture_output=True, text=True, timeout=60
+            capture_output=True, text=True, timeout=60, check=False,
         )
+        if result.returncode != 0:
+            logger.error("predict subprocess falhou: %s", result.stderr[:500])
+            raise HTTPException(status_code=500, detail="Erro interno ao calcular a predição.")
         data = json.loads(result.stdout.strip())
 
         if "error" in data:
@@ -234,7 +237,7 @@ print(json.dumps({{"score": round(score, 4)}}))
 
     except HTTPException:
         raise
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — detalhe só no log; cliente recebe mensagem genérica
         logger.error("Erro no predict: %s", e)
         raise HTTPException(status_code=500, detail="Erro interno ao calcular a predição.")
 

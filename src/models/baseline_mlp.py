@@ -10,11 +10,11 @@ import mlflow
 import mlflow.pytorch
 import pandas as pd
 import torch
-import torch.nn as nn
 from dotenv import load_dotenv
 from sklearn.metrics import f1_score, precision_score, recall_score, roc_auc_score
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
+from torch import nn
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 MLFLOW_URI = os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5001")
 EXPERIMENT_NAME = "datathon-fraude"
+ID_COLS = ["transaction_id", "customer_id"]
 
 
 class FraudMLP(nn.Module):
@@ -55,7 +56,9 @@ def train_mlp(df: pd.DataFrame) -> str:
     mlflow.set_tracking_uri(MLFLOW_URI)
     mlflow.set_experiment(EXPERIMENT_NAME)
 
-    X = df.drop(columns=["is_fraud"]).values
+    # IDs são texto e não entram no modelo (mesmo critério de train.py)
+    id_cols = [c for c in ID_COLS if c in df.columns]
+    X = df.drop(columns=id_cols + ["is_fraud"]).values
     y = df["is_fraud"].values
 
     X_train, X_test, y_train, y_test = train_test_split(
@@ -113,7 +116,7 @@ def train_mlp(df: pd.DataFrame) -> str:
             return loss.mean()
 
         model.train()
-        for epoch in range(params["epochs"]):
+        for epoch in range(int(params["epochs"])):
             optimizer.zero_grad()
             outputs = model(X_train_t)
             loss = weighted_loss(outputs, y_train_t)
@@ -131,13 +134,15 @@ def train_mlp(df: pd.DataFrame) -> str:
             y_pred = (y_pred_prob >= 0.5).astype(int)
 
         metrics = {
-            "auc": roc_auc_score(y_test, y_pred),
+            # AUC é calculada sobre a probabilidade; sobre a predição 0/1 ela fica subestimada
+            "auc": roc_auc_score(y_test, y_pred_prob),
             "precision": precision_score(y_test, y_pred, zero_division=0),
             "recall": recall_score(y_test, y_pred, zero_division=0),
             "f1": f1_score(y_test, y_pred, zero_division=0),
         }
         mlflow.log_metrics(metrics)
-        mlflow.pytorch.log_model(model, "model")
+        # O formato pt2 (padrão no MLflow 3.18) rastreia o grafo e exige um input de exemplo.
+        mlflow.pytorch.log_model(model, name="model", input_example=X_test_t[:5].numpy())
 
         logger.info("MLP v2 treinado — AUC: %.4f | Recall: %.4f | F1: %.4f",
                     metrics["auc"], metrics["recall"], metrics["f1"])
