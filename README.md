@@ -1,5 +1,8 @@
 # datathon-fraude
 
+[![CI](https://github.com/Mluci3/datathon-fraude/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Mluci3/datathon-fraude/actions/workflows/ci.yml)
+![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
+
 **Plataforma MLOps para Prevenção a Fraude Financeira com Agente LLM**
 
 > Projeto Integrador — Datathon Fase 05 | Turma 6MLET | FIAP/PosTech  
