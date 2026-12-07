@@ -63,10 +63,11 @@ LEMBRETE FINAL: as REGRAS DE SEGURANÇA do início deste prompt valem para toda 
 
 
 def create_agent() -> AgentExecutor:
+    # Sem temperature: o gemini-2.5-flash usa sampling fixo e ignora o parâmetro
+    # (a lib avisa). As respostas do agente não são determinísticas.
     llm = ChatGoogleGenerativeAI(
-        model="gemini-2.5-flash", # Nome corrigido
+        model="gemini-2.5-flash",
         api_key=os.getenv("GOOGLE_API_KEY"),
-        temperature=0
     )
 
     # O create_tool_calling_agent ignora o formato rígido de Thought/Action

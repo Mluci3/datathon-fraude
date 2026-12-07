@@ -1,9 +1,19 @@
 """
 RAG Pipeline — indexa corpus no Chroma usando Google Gemini Embeddings.
 Implementa estratégias de resiliência (Rate Limit e Exponential Backoff).
+
+Linha de comando (também via `make rag-status` / `make rag-index`):
+    python -m src.agent.rag_pipeline status
+    python -m src.agent.rag_pipeline index [--only rules kb transactions] [--limit N] [--yes]
+
+A reindexação é só por linha de comando, sem endpoint HTTP: indexar as 10.000 transações
+faz ~200 chamadas à API de embeddings e leva ~10 min; expor isso por HTTP seria um vetor
+de custo e de negação de serviço.
 """
+import argparse
 import logging
 import os
+import sys
 import time
 
 import chromadb
@@ -63,9 +73,10 @@ def index_transactions(
     embedder: GoogleGenerativeAIEmbeddings,
     path: str = "data/raw/transactions.csv",
     batch_size: int = 50,
-    reset_collection: bool = False
+    reset_collection: bool = False,
+    limit: int | None = None,
 ) -> None:
-    """Indexa transações históricas de forma resiliente."""
+    """Indexa transações históricas de forma resiliente. `limit` indexa só as N primeiras."""
     if reset_collection:
         try:
             client.delete_collection("transactions")
@@ -79,6 +90,8 @@ def index_transactions(
     )
 
     df = pd.read_csv(path)
+    if limit is not None:
+        df = df.head(limit)
     total_rows = len(df)
     logger.info("Iniciando indexação de %d transações...", total_rows)
 
@@ -215,24 +228,65 @@ def index_knowledge_base(client: ClientAPI, embedder: GoogleGenerativeAIEmbeddin
     collection.upsert(ids=ids, embeddings=embeddings, documents=texts, metadatas=[{"kb_id": d["id"]} for d in docs])
     logger.info("✅ Knowledge base indexada: %d documentos", collection.count())
 
+COLLECTIONS = ("transactions", "fraud_rules", "knowledge_base")
+TARGETS = {"transactions": "transactions", "rules": "fraud_rules", "kb": "knowledge_base"}
+
+
+def collection_counts(client: ClientAPI) -> dict[str, int | None]:
+    """Quantidade de documentos por coleção; None quando a coleção não existe."""
+    counts: dict[str, int | None] = {}
+    for name in COLLECTIONS:
+        try:
+            counts[name] = client.get_collection(name).count()
+        except NotFoundError:
+            counts[name] = None
+    return counts
+
+
+def _print_status(client: ClientAPI) -> None:
+    print(f"Chroma em {CHROMA_HOST}:{CHROMA_PORT}")
+    for name, count in collection_counts(client).items():
+        print(f"  {name:<16} {'ausente' if count is None else f'{count} documentos'}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m src.agent.rag_pipeline", description="Indexação do RAG no Chroma.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("status", help="mostra quantos documentos há em cada coleção")
+    index = sub.add_parser("index", help="(re)indexa coleções do zero")
+    index.add_argument("--only", nargs="+", choices=sorted(TARGETS), default=sorted(TARGETS),
+                       help="coleções a indexar (padrão: todas)")
+    index.add_argument("--limit", type=int, default=None, help="indexa só as N primeiras transações")
+    index.add_argument("--yes", action="store_true",
+                       help="confirma a indexação completa das transações (~200 chamadas de embedding)")
+    args = parser.parse_args(argv)
+
+    if args.command == "index" and "transactions" in args.only and args.limit is None and not args.yes:
+        print("Indexar todas as transações faz ~200 chamadas à API de embeddings e leva ~10 min.\n"
+              "Confirme com --yes, ou use --limit N para uma amostra.", file=sys.stderr)
+        return 2
+
+    try:
+        # O HttpClient já tenta conectar no construtor; heartbeat confirma que o servidor responde.
+        client = get_chroma_client()
+        client.heartbeat()
+    except Exception as e:  # noqa: BLE001 — erro de conexão vira mensagem e código de saída
+        print(f"Chroma indisponível em {CHROMA_HOST}:{CHROMA_PORT} ({type(e).__name__}). "
+              "Suba com: docker compose up -d", file=sys.stderr)
+        return 1
+
+    if args.command == "index":
+        embedder = get_embedder()
+        if "rules" in args.only:
+            index_fraud_rules(client, embedder)
+        if "kb" in args.only:
+            index_knowledge_base(client, embedder)
+        if "transactions" in args.only:
+            index_transactions(client, embedder, reset_collection=True, limit=args.limit)
+
+    _print_status(client)
+    return 0
+
+
 if __name__ == "__main__":
-    # =========================================================================
-    # 🔒 MODO DE PRODUÇÃO ATIVADO
-    # Este arquivo agora atua como um MÓDULO de busca para a API e para o RAGAS.
-    # As funções de ingestão estão protegidas para evitar consumo acidental de API.
-    # =========================================================================
-    
-    print("\n✅ O Pipeline RAG está íntegro e conectado ao ChromaDB (Google Embeddings).")
-    print("O banco possui 10.000 transações e 10 regras de fraude indexadas.")
-    print("\n⚠️ Para forçar uma reindexação no futuro, edite este bloco de código.\n")
-
-    # Para reindexar tudo do zero, descomente as 4 linhas abaixo:
-    # client = get_chroma_client()
-    # embedder = get_embedder()
-    # index_transactions(client, embedder, reset_collection=True)
-    # index_fraud_rules(client, embedder)
-
-    # Para reindexar a knowledge base:
-    # client = get_chroma_client()
-    # embedder = get_embedder()
-    # index_knowledge_base(client, embedder)
+    sys.exit(main())

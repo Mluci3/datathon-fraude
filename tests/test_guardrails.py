@@ -320,3 +320,38 @@ def test_chat_nao_vaza_excecao(monkeypatch):
 def test_predict_rejeita_id_malicioso(api_client):
     response = api_client.post("/predict", json={"transaction_id": "x'];import os;#"})
     assert response.status_code == 422
+
+
+def test_chat_aceita_saida_em_blocos_do_gemini(monkeypatch):
+    from src.serving import app as app_module
+
+    # Formato real do langchain-google-genai 4.x: lista de blocos, não string.
+    class AgenteEmBlocos:
+        def invoke(self, payload, config=None):
+            return {"output": [
+                {"type": "text", "text": "Score 0.97 para o titular 123.456.789-00. "},
+                {"type": "thinking", "thinking": "raciocínio interno"},
+                {"type": "text", "text": "Ação: BLOQUEAR."},
+            ]}
+
+    monkeypatch.setattr(app_module, "get_agent", lambda: AgenteEmBlocos())
+    resposta = TestClient(app_module.app, headers=HEADERS).post("/chat", json={"message": "Analise a TXN_009930"})
+
+    assert resposta.status_code == 200
+    texto = resposta.json()["response"]
+    assert "Score 0.97" in texto and "Ação: BLOQUEAR." in texto
+    assert "123.456.789-00" not in texto          # guardrail de saída aplicado ao texto extraído
+    assert "raciocínio interno" not in texto       # só blocos de texto entram
+
+
+@pytest.mark.parametrize("saida,esperado", [
+    ("texto simples", "texto simples"),
+    ([{"type": "text", "text": "a"}, {"type": "text", "text": "b"}], "ab"),
+    (["a", {"type": "text", "text": "b"}], "ab"),
+    (None, ""),
+])
+def test_agent_output_text(saida, esperado):
+    from src.serving import app as app_module
+
+    assert app_module.agent_output_text(saida) == esperado
+

@@ -1,4 +1,4 @@
-.PHONY: install data pipeline repro-check train serve test lint security audit check
+.PHONY: install data pipeline repro-check train serve rag-status rag-index test lint security audit check
 
 # Vulnerabilidades sem correção publicada em nenhuma versão (risco aceito).
 # Justificativa de cada uma em docs/OWASP_MAPPING.md (LLM05). Revisar a cada atualização.
@@ -29,6 +29,14 @@ train:
 
 serve:
 	uvicorn src.serving.app:app --reload --port 8000
+
+# RAG no Chroma (precisa de `docker compose up -d` e GOOGLE_API_KEY para indexar).
+rag-status:
+	python -m src.agent.rag_pipeline status
+
+# Ex.: make rag-index ARGS="--only rules kb"  |  ARGS="--limit 500"  |  ARGS="--yes" (tudo)
+rag-index:
+	python -m src.agent.rag_pipeline index $(ARGS)
 
 test:
 	pytest tests/ --cov=src --cov-report=term-missing --cov-report=xml --cov-fail-under=80
