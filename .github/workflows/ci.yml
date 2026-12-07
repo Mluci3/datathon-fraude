@@ -2,9 +2,9 @@ name: Datathon CI
 
 on:
   push:
-    paths: ['src/**', 'tests/**', 'evaluation/**', 'pyproject.toml', 'Makefile', '.github/workflows/**']
+    paths: ['src/**', 'tests/**', 'evaluation/**', 'pyproject.toml', 'Makefile', 'dvc.yaml', 'dvc.lock', 'metrics/**', '.github/workflows/**']
   pull_request:
-    paths: ['src/**', 'tests/**', 'evaluation/**', 'pyproject.toml', 'Makefile', '.github/workflows/**']
+    paths: ['src/**', 'tests/**', 'evaluation/**', 'pyproject.toml', 'Makefile', 'dvc.yaml', 'dvc.lock', 'metrics/**', '.github/workflows/**']
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -17,20 +17,33 @@ jobs:
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
           cache: 'pip'
 
+      # pip e setuptools do runner vêm desatualizados (e com CVEs apontados pelo pip-audit).
+      - name: Atualiza pip e setuptools
+        run: python -m pip install --upgrade pip setuptools
+
       # Torch CPU-only: o wheel padrão do Linux traz CUDA (vários GB) que o CI não usa.
+      # --no-deps: as dependências do torch vêm do PyPI no passo seguinte; o índice do
+      # PyTorch hospeda cópias antigas (ex.: filelock com CVEs).
       - name: Install torch (CPU)
-        run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+        run: pip install torch --no-deps --index-url https://download.pytorch.org/whl/cpu
 
       - name: Install dependencies
         run: pip install -e ".[dev]"
+
+      # Gera transações, features e o modelo a partir do código e confere com o dvc.lock.
+      # Também deixa o modelo e o features.csv disponíveis para os testes de ponta a ponta.
+      - name: Pipeline DVC reproduzível
+        env:
+          DVC_NO_ANALYTICS: '1'
+        run: make repro-check
 
       - name: Lint e tipos (ruff + mypy)
         run: make lint
@@ -41,14 +54,12 @@ jobs:
       - name: Vulnerabilidades em dependências (pip-audit)
         run: make audit
 
-      # O modelo e o features.csv não são versionados no git: os testes que dependem
-      # deles são pulados aqui e rodam localmente.
       - name: Testes (pytest, cobertura mínima 80%)
         run: make test
 
       - name: Upload coverage
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: coverage
           path: coverage.xml
