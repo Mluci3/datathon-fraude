@@ -5,6 +5,29 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.1.0] — Dezembro/2026 — Guardrails de segurança
+
+A entrada 1.0.0 listava `InputGuardrail`, `OutputGuardrail` com Presidio e validação Pydantic nas tools como implementados, mas esse código não existia no repositório. Esta versão implementa os guardrails e corrige a documentação para descrever só o que o código faz.
+
+### Adicionado
+- `src/guardrails/input_guardrail.py`: limite de 4096 caracteres, remoção de caracteres invisíveis, detecção de context stuffing por repetição e padrões regex de prompt injection e de extração (system prompt, credenciais) sobre texto normalizado
+- `src/guardrails/output_guardrail.py`: Presidio (`PatternRecognizer`) para CPF, CNPJ, e-mail, telefone, conta e agência, com fallback em regex; máscara de chaves, URIs do MLflow e caminhos internos; aviso para score fora de [0, 1]; disclaimer em toda resposta
+- `src/guardrails/tool_schemas.py`: schemas Pydantic das tools (`TXN_` + 6 dígitos, allowlist de modelos, query de até 500 caracteres, campos extras descartados)
+- `tests/test_guardrails.py`: 69 testes, incluindo os cenários RT-01 a RT-05, variações de ataque, falsos positivos e integração com a API
+- Bloco de regras de segurança no prompt do agente (`src/agent/react_agent.py`)
+
+### Corrigido
+- Injeção de código: o `transaction_id` era interpolado no script Python executado por `subprocess` em `explain_prediction_tool` e em `/predict`; agora é validado e passado por `sys.argv`
+- `/chat` aplica os guardrails de entrada (HTTP 400) e de saída (resposta e `contexts`); `/predict` valida o ID (HTTP 422); exceções internas não são mais devolvidas ao cliente
+- Dependências do LangChain fixadas na linha 0.3 em `pyproject.toml`: sem teto, o pip instalava a 1.x, incompatível com o código
+
+### Documentação
+- `docs/OWASP_MAPPING.md` v1.1: mitigações descritas conforme o código; limitações de LLM05 e LLM07 declaradas
+- `docs/RED_TEAM_REPORT.md` v1.1: ambiente com Gemini 2.5 Flash, comportamento esperado e teste automatizado de cada cenário; execução contra o `/chat` real pendente
+- `docs/SYSTEM_CARD.md`: seção 7 reescrita conforme a implementação, menções ao Groq como LLM atual substituídas pelo Gemini, cobertura de testes atualizada (36%, 77 testes)
+
+---
+
 ## [1.0.0] — Abril/2026 — Entrega Datathon Fase 05
 
 ### Etapa 4 — Segurança, Governança e Conformidade
