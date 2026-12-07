@@ -2,9 +2,13 @@ name: Datathon CI
 
 on:
   push:
-    paths: ['src/**', 'tests/**', 'evaluation/**']
+    paths: ['src/**', 'tests/**', 'evaluation/**', 'pyproject.toml', 'Makefile', '.github/workflows/**']
   pull_request:
-    paths: ['src/**', 'tests/**', 'evaluation/**']
+    paths: ['src/**', 'tests/**', 'evaluation/**', 'pyproject.toml', 'Makefile', '.github/workflows/**']
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   quality:
@@ -21,31 +25,30 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
+      # Torch CPU-only: o wheel padrão do Linux traz CUDA (vários GB) que o CI não usa.
+      - name: Install torch (CPU)
+        run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+
       - name: Install dependencies
         run: pip install -e ".[dev]"
 
-      - name: Lint (ruff)
-        run: ruff check src/ || true
+      - name: Lint e tipos (ruff + mypy)
+        run: make lint
 
-      - name: Type check (mypy)
-        run: mypy src/ --ignore-missing-imports || true
+      - name: Segurança do código (bandit)
+        run: make security
 
-      - name: Security scan (bandit)
-        run: bandit -r src/ -ll || true
+      - name: Vulnerabilidades em dependências (pip-audit)
+        run: make audit
 
-      - name: Unit tests (pytest)
-        run: |
-          pytest tests/ \
-            --cov=src \
-            --cov-report=xml \
-            --cov-report=term-missing \
-            --cov-fail-under=10 \
-            -v || true
+      # O modelo e o features.csv não são versionados no git: os testes que dependem
+      # deles são pulados aqui e rodam localmente.
+      - name: Testes (pytest, cobertura mínima 80%)
+        run: make test
 
-      - name: Upload test results
+      - name: Upload coverage
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
-          path: |
-            coverage.xml
+          name: coverage
+          path: coverage.xml
