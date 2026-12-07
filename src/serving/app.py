@@ -11,13 +11,14 @@ from datetime import datetime
 from typing import Any
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from langchain_core.callbacks import BaseCallbackHandler
 from pydantic import BaseModel, ValidationError
 
 from src.guardrails import InputGuardrail, OutputGuardrail
 from src.guardrails.tool_schemas import TransactionIdInput
+from src.serving.security import chat_rate_limit, cors_origins, rate_limit, require_api_key
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
@@ -29,12 +30,16 @@ app = FastAPI(
     version="1.0.0",
 )
 
+# CORS restrito às origens de CORS_ORIGINS (padrão: localhost:8000); só os métodos e headers usados.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=cors_origins(),
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-API-Key"],
 )
+
+# /health é público; os demais exigem X-API-Key e respeitam o rate limiting.
+PROTECTED = [Depends(rate_limit), Depends(require_api_key)]
 
 _agent = None
 input_guardrail = InputGuardrail()
@@ -117,7 +122,7 @@ def health_check():
     )
 
 
-@app.post("/chat", response_model=ChatResponse, tags=["Agente"])
+@app.post("/chat", response_model=ChatResponse, tags=["Agente"], dependencies=[*PROTECTED, Depends(chat_rate_limit)])
 def chat(request: ChatRequest):
     """
     Endpoint principal do agente ReAct.
@@ -166,7 +171,7 @@ def chat(request: ChatRequest):
         raise HTTPException(status_code=500, detail="Erro interno ao processar a requisição.")
 
 
-@app.post("/predict", response_model=PredictResponse, tags=["Modelo"])
+@app.post("/predict", response_model=PredictResponse, tags=["Modelo"], dependencies=PROTECTED)
 def predict(request: PredictRequest):
     """
     Predição direta de fraude para uma transação.
@@ -242,7 +247,7 @@ print(json.dumps({{"score": round(score, 4)}}))
         raise HTTPException(status_code=500, detail="Erro interno ao calcular a predição.")
 
 
-@app.get("/models", tags=["Modelo"])
+@app.get("/models", tags=["Modelo"], dependencies=PROTECTED)
 def list_models():
     """Lista modelos registrados no MLflow Model Registry."""
     import mlflow
@@ -250,18 +255,26 @@ def list_models():
     mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5001"))
     client = mlflow.tracking.MlflowClient()
 
-    models = []
-    for name in ["fraud-detector-champion", "fraud-detector-challenger"]:
-        versions = client.search_model_versions(f"name='{name}'")
-        for v in versions:
-            models.append({
-                "name": name,
-                "version": v.version,
-                "stage": v.tags.get("stage", "N/A"),
-                "algorithm": v.tags.get("algorithm", "N/A"),
-                "auc": v.tags.get("auc", "N/A"),
-                "recall": v.tags.get("recall", "N/A"),
-                "f1": v.tags.get("f1", "N/A"),
-            })
+    try:
+        all_versions = [
+            (name, v)
+            for name in ["fraud-detector-champion", "fraud-detector-challenger"]
+            for v in client.search_model_versions(f"name='{name}'")
+        ]
+    except Exception as e:  # noqa: BLE001 — detalhe só no log; cliente recebe mensagem genérica
+        logger.error("Erro ao consultar o Model Registry: %s", e)
+        raise HTTPException(status_code=503, detail="Model Registry indisponível.")
 
+    models = [
+        {
+            "name": name,
+            "version": v.version,
+            "stage": v.tags.get("stage", "N/A"),
+            "algorithm": v.tags.get("algorithm", "N/A"),
+            "auc": v.tags.get("auc", "N/A"),
+            "recall": v.tags.get("recall", "N/A"),
+            "f1": v.tags.get("f1", "N/A"),
+        }
+        for name, v in all_versions
+    ]
     return {"models": models}
