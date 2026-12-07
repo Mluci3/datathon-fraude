@@ -24,6 +24,8 @@ build/
 # mlflow
 mlruns/
 mlartifacts/
+chroma_data/
+chroma_data.bak-*/
 
 # modelos
 *.pkl
