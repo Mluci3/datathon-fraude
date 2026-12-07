@@ -5,6 +5,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.8.1] — Dezembro/2026 — Base legal da transferência internacional
+
+### Corrigido
+- LGPD_PLAN, Seção 8: a transferência ao Gemini e ao Langfuse citava "Art. 33, II — país com nível adequado de proteção". Adequação é o Art. 33, I, e a ANPD não tem decisão de adequação para os EUA (a única é a da União Europeia, Resolução CD/ANPD nº 32/2026). O Gemini passa ao Art. 33, II, b (cláusulas-padrão contratuais, Resolução CD/ANPD nº 19/2024); o Langfuse depende da região configurada em `LANGFUSE_BASE_URL` (UE pelo inciso I, EUA pelo inciso II, b). A tabela de lacunas cita as resoluções
+
+---
+
 ## [1.8.0] — Dezembro/2026 — Avaliação refeita e melhorias do agente
 
 ### Adicionado
