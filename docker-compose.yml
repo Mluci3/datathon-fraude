@@ -27,4 +27,34 @@ services:
       - --backend-store-uri=sqlite:////mlflow/mlruns/mlflow.db
       - --artifacts-destination=/mlflow/mlartifacts
       - --serve-artifacts
+      # Proteção contra DNS rebinding do MLflow 3.x: só aceita estes headers Host.
+      # localhost/127.0.0.1 (host na 5001 e healthcheck na 5000) e mlflow:5000 (API na rede do compose).
+      - --allowed-hosts=localhost:5001,127.0.0.1:5001,localhost:5000,127.0.0.1:5000,mlflow:5000
+    restart: unless-stopped
+
+  # API (FastAPI + agente). Perfil opcional: sobe com `docker compose --profile api up -d`.
+  # Precisa do modelo e dos dados gerados por `make pipeline` e do .env com API_KEYS e GOOGLE_API_KEY.
+  # Os endereços do Chroma e do MLflow apontam para a rede do compose e prevalecem sobre o .env.
+  api:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    image: datathon-api:latest
+    container_name: api
+    profiles: ["api"]
+    ports:
+      - "8000:8000"
+    env_file: .env
+    environment:
+      CHROMA_HOST: chroma
+      CHROMA_PORT: "8000"
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    volumes:
+      - ./models:/app/models:ro
+      - ./data:/app/data:ro
+    depends_on:
+      chroma:
+        condition: service_started
+      mlflow:
+        condition: service_healthy
     restart: unless-stopped

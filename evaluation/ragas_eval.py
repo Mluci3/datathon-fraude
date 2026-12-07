@@ -22,7 +22,36 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-API_URL = "http://localhost:8000/chat"
+API_URL = os.getenv("COPILOT_API_URL", "http://localhost:8000") + "/chat"
+
+
+def api_headers() -> dict[str, str]:
+    """
+    O /chat exige X-API-Key. Usa EVAL_API_KEY ou, se não houver, a primeira chave de API_KEYS
+    do .env — a mesma configuração da API local.
+    """
+    key = os.getenv("EVAL_API_KEY") or os.getenv("API_KEYS", "").split(",")[0].strip()
+    if not key:
+        raise SystemExit("Defina EVAL_API_KEY ou API_KEYS no .env: o /chat exige o header X-API-Key.")
+    return {"X-API-Key": key}
+
+
+def check_auth(r: requests.Response) -> None:
+    """Chave recusada (401) ou API sem chaves configuradas (503): não adianta tentar de novo."""
+    if r.status_code in (401, 503):
+        raise SystemExit(f"/chat respondeu {r.status_code}: confira a API key (EVAL_API_KEY ou API_KEYS).")
+
+
+def wait_rate_limit(r: requests.Response) -> bool:
+    """No 429 do rate limit do /chat, espera o Retry-After. Retorna True se esperou."""
+    if r.status_code != 429:
+        return False
+    wait = int(r.headers.get("Retry-After", "60"))
+    logger.warning("Rate limit do /chat: aguardando %ds", wait)
+    time.sleep(wait)
+    return True
+
+
 GOLDEN_SET_PATH = "data/golden_set/golden_set.json"
 
 # ─────────────────────────────────────────────
@@ -40,7 +69,12 @@ def query_agent_with_context(question: str, retries: int = 2) -> tuple[str, list
     """
     for attempt in range(retries):
         try:
-            r = requests.post(API_URL, json={"message": question}, timeout=90)
+            r = requests.post(API_URL, json={"message": question}, headers=api_headers(), timeout=90)
+            check_auth(r)
+            if wait_rate_limit(r):
+                continue
+            if r.status_code != 200:
+                logger.warning("Tentativa %d: status %d", attempt + 1, r.status_code)
             if r.status_code == 200:
                 data = r.json()
                 ans = data.get("response", "")

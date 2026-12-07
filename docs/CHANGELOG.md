@@ -5,6 +5,42 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.7.0] — Dezembro/2026 — Imagem Docker da API e revisão do README
+
+### Adicionado
+- Serviço `api` no `docker-compose.yml`, no perfil opcional `api` (`docker compose --profile api up -d --build`): usa o `.env` via `env_file`, aponta para o Chroma e o MLflow da rede do compose e monta `models/` e `data/` somente leitura
+- `.dockerignore` em lista de permissão: só `pyproject.toml` e `src/` entram no contexto de build (sem `.env`, dados, modelos, `.venv` ou `.git`)
+
+### Alterado
+- Dependências do `pyproject.toml` separadas por uso: o núcleo tem só o que a API e o agente usam em execução; extras `pipeline` (DVC, Pandera), `ml` (PyTorch, SHAP) e `analysis` (Evidently, RAGAS, EDA). O extra `dev` inclui todos, então `pip install -e ".[dev]"` instala o mesmo conjunto de antes
+- `src/serving/Dockerfile` substituído por `docker/api/Dockerfile`: instala só as dependências de execução (sem torch), roda com usuário sem privilégios e tem healthcheck. O anterior instalava o pacote antes de copiar o código, caía num fallback com Groq e Ollama e copiava o `.env.example` como `.env`
+
+### Corrigido
+- `evaluation/ragas_eval.py` e `evaluation/llm_judge.py` não enviavam o header `X-API-Key` e recebiam 401 desde a versão 1.4.0. Agora usam `EVAL_API_KEY` ou a primeira chave de `API_KEYS`, encerram com mensagem clara em 401/503 e respeitam o `Retry-After` do rate limiting. A URL da API pode ser trocada com `COPILOT_API_URL`
+- README: tabela de métricas quebrada (a nota estava no meio da tabela); diagrama de arquitetura (o pipeline DVC não usa o MLflow, faltavam o Chroma e a ligação da API com o agente); estrutura do repositório (faltavam `src/guardrails/`, `security.py`, a interface, o compose e o pipeline DVC; listava só 2 dos arquivos de teste); RAGAS e LLM-as-Judge datados (abril/2026, antes das mudanças de dezembro); nota sobre o segfault (era atribuída ao SHAP, mas o subprocess roda a inferência do XGBoost); URL do Langfuse alinhada ao `.env.example`; número de cenários do red team (6)
+- MODEL_CARD: tabela de comparação com baseline quebrada pela nota e AUC do champion v3 divergente da seção 4.1
+- PII nos MODEL_CARD, SYSTEM_CARD e LGPD_PLAN: "Ausente" trocado pela descrição real (sem identificadores diretos, mas com pseudônimos e quasi-identificadores) e o motivo do Presidio; logs da API descritos como são (só tamanhos, não "100 primeiros caracteres" nem "IDs anonimizados"); armazenamento sem DVC remote; retenção de 30 dias marcada como política, sem rotação configurada
+- Links para `DATATHON_GAPS_E_DECISOES.md` (o arquivo é `DATATHON_GAPS_E_DECISOES_v3.md`) no MODEL_CARD, SYSTEM_CARD e LGPD_PLAN
+- BENCHMARK: "respostas determinísticas" com `temperature=0.0` — o `gemini-2.5-flash` ignora o parâmetro
+
+- MLflow recusava com 403 as chamadas vindas de outro container (`Invalid Host header`, proteção contra DNS rebinding do MLflow 3.x): o `/models` e a tool do registry falhavam na API em container. O servidor agora aceita explicitamente `localhost` e `127.0.0.1` (portas 5001 e 5000) e `mlflow:5000`; outros headers Host continuam recusados
+
+- Revisão de todos os documentos de `docs/` contra o código, os dados e o MLflow:
+  - SYSTEM_CARD: removidas afirmações sem implementação (Prometheus/Grafana, "histórico de alertas", `.pre-commit-config.yaml`, `notebooks/02_feature_engineering.ipynb`, embeddings `all-MiniLM-L6-v2`, SHAP no subprocess, caminho `src/explainability/`); stack atualizada para LangChain 1.x; diagrama antigo substituído por descrição e link para o README; tabela de red team duplicada e seções 6.x com numeração repetida corrigidas; critérios reais do LLM-as-Judge (precisão técnica, explicabilidade, conformidade LGPD) com a limitação do critério de LGPD; diagnóstico por pergunta da Run 3 do RAGAS; CI com `repro-check` e o job da imagem
+  - MODEL_CARD: tabela de runs conferida com o MLflow (Run IDs do `mlp-challenger` e do `mlp-challenger-v2` estavam errados; a linha "v2 enriched, AUC 0.9997" não correspondia a nenhum run); features descritas como são geradas (sorteadas pelo gerador, não calculadas por haversine ou janela deslizante); Recall 1.0 atribuído à separabilidade e ao `scale_pos_weight`, sem ajuste de threshold; fairness com a ressalva de que foi calculada no dataset inteiro e a versão só no teste; carregamento pelo Model Registry com `models:/fraud-detector-champion/3` (as versões não têm stage); autora preenchida
+  - LGPD_PLAN: direitos dos titulares e explicabilidade descritos como implementados (sem canal para o titular, eliminação não automatizada, importância global); placeholders da autora e da encarregada preenchidos
+  - RED_TEAM_REPORT, OWASP_MAPPING e BENCHMARK: versão do LangChain, API key, cenário de PII e cotas do Gemini
+  - DATATHON_GAPS_E_DECISOES_v3: mantido como registro de abril, com uma seção de errata no topo
+  - As entradas antigas deste CHANGELOG ficam como histórico; a tabela de runs da versão 1.0.0 tem os mesmos Run IDs errados, corrigidos no MODEL_CARD
+
+### Removido
+- `src/security/`: pacote vazio, que o README apontava como local dos guardrails (que ficam em `src/guardrails/`)
+
+### Fora do git
+- Tag `auc` da versão 3 do `fraud-detector-champion` no Model Registry local atualizada de 0.9997 para 1.0000, com a tag `auc_nota`; a métrica `auc` do run fica como histórico
+
+---
+
 ## [1.6.0] — Dezembro/2026 — MLflow no Docker Compose, Chroma persistente e Langfuse opcional
 
 ### Adicionado

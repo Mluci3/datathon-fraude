@@ -56,7 +56,7 @@ provider: groq
 | Estabilidade | ✅ Estável |
 | Custo | Gratuito (100k tokens/dia) |
 
-**Observação:** Excelente qualidade de análise — respostas completas com valores concretos das features, identificação de padrões (account takeover, card testing) e justificativa da ação recomendada. Temperatura 0.0 garante determinismo, essencial para sistema financeiro.
+**Observação:** Excelente qualidade de análise — respostas completas com valores concretos das features, identificação de padrões (account takeover, card testing) e justificativa da ação recomendada. Temperatura 0.0 reduz a variação entre respostas, desejável em sistema financeiro.
 
 **Limitação crítica:** o limite diário de 100.000 tokens do Groq esgotava rapidamente com o golden set de 25 perguntas + avaliação RAGAS, tornando inviável a execução completa da Etapa 3. Configuração superada pela migração para Gemini.
 
@@ -72,6 +72,8 @@ provider: google-ai (gemini api)
 framework: create_tool_calling_agent (langchain-google-genai>=2.0.0)
 ```
 
+> Configuração usada no benchmark (abril/2026). No código atual: `max_iterations: 10`, `langchain-google-genai` 4.x com LangChain 1.x, e sem `temperature` — o `gemini-2.5-flash` ignora o parâmetro, então as respostas não são determinísticas (ver CHANGELOG).
+
 | Métrica | Resultado |
 |---|---|
 | Tempo de resposta | ~20–40s |
@@ -83,7 +85,7 @@ framework: create_tool_calling_agent (langchain-google-genai>=2.0.0)
 **Observação:** Qualidade de análise equivalente ao LLaMA 3.3 70B com maior capacidade de raciocínio em queries complexas que exigem encadeamento de múltiplas tools. A migração para `create_tool_calling_agent` (em vez de `create_react_agent`) resolveu problemas de parsing de output que ocorriam com o formato ReAct clássico.
 
 **Vantagens sobre Config B:**
-- Sem limite diário de tokens — viabiliza execução completa do RAGAS
+- Cotas bem maiores que o limite de 100 mil tokens/dia do Groq — viabilizam a execução completa do RAGAS
 - Integração nativa com Google Gemini Embeddings (`models/gemini-embedding-001`) — stack homogênea
 - `max_iterations=6` com `max_execution_time=60s` oferece mais ciclos de raciocínio para queries complexas
 
@@ -97,13 +99,13 @@ framework: create_tool_calling_agent (langchain-google-genai>=2.0.0)
 |---|---|---|---|
 | Estabilidade | ❌ | ✅ | ✅ |
 | Qualidade análise | ❌ | ✅ | ✅ |
-| Limite de tokens | — | ❌ 100k/dia | ✅ Sem limite diário |
+| Limite de tokens | — | ❌ 100k/dia | ✅ Cotas suficientes para o RAGAS |
 | Integração RAG | — | ⚠️ Provider diferente | ✅ Stack homogênea |
 | Custo | Gratuito | Gratuito | Pago por uso |
 | **Seleção** | Descartada | Superada | **Produção** |
 
-**Config C (Gemini 2.5 Flash, temperature=0.0)** foi selecionada para produção por:
+**Config C (Gemini 2.5 Flash)** foi selecionada para produção por:
 - Estabilidade operacional comprovada
-- Qualidade de análise máxima com respostas determinísticas
-- Viabilidade para execução completa da avaliação RAGAS sem restrição de tokens
+- Qualidade de análise superior às demais configurações testadas
+- Viabilidade para execução completa da avaliação RAGAS dentro das cotas da API
 - Integração nativa com o stack de embeddings Google já adotado no RAG pipeline
