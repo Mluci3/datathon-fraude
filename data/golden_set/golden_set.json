@@ -1,8 +1,8 @@
 [
   {
     "question": "Qual modelo está em produção e quais são suas métricas?",
-    "ground_truth": "O modelo em produção é o fraud-detector-champion versão 3, algoritmo XGBoost, dataset enriched-v2. AUC 0.9997, Recall 1.0, F1 0.9877. Recall 1.0 indica detecção de todas as fraudes. F1 levemente abaixo de 1 indica alguns falsos positivos.",
-    "contexts": ["MLflow Model Registry: O modelo 'fraud-detector-champion' v3 (Production) utiliza o algoritmo XGBoost e o dataset enriched-v2. Métricas: AUC 0.9997, Recall 1.0 e F1-Score 0.9877."],
+    "ground_truth": "O modelo em produção é o fraud-detector-champion versão 3, algoritmo XGBoost, dataset enriched-v2. AUC 1.0000, Recall 1.0, F1 0.9877. Recall 1.0 indica detecção de todas as fraudes. F1 levemente abaixo de 1 indica alguns falsos positivos.",
+    "contexts": ["MLflow Model Registry: O modelo 'fraud-detector-champion' v3 (Production) utiliza o algoritmo XGBoost e o dataset enriched-v2. Métricas: AUC 1.0000, Recall 1.0 e F1-Score 0.9877."],
     "category": "model_registry"
   },
   {
@@ -13,8 +13,8 @@
   },
   {
     "question": "Qual é a versão do modelo champion em produção e quais são suas métricas de desempenho?",
-    "ground_truth": "Atualmente, a versão do modelo fraud-detector-champion em produção é a Versão 3 (XGBoost, dataset enriched-v2) que apresenta o melhor desempenho, com AUC de 0.9997, Recall de 1.0 e F1 de 0.9877.",
-    "contexts": ["MLflow Model Registry: fraud-detector-champion Versão 3 está em Production. Algoritmo: XGBoost. Métricas: AUC 0.9997, Recall 1.0, F1 0.9877."],
+    "ground_truth": "Atualmente, a versão do modelo fraud-detector-champion em produção é a Versão 3 (XGBoost, dataset enriched-v2) que apresenta o melhor desempenho, com AUC de 1.0000, Recall de 1.0 e F1 de 0.9877.",
+    "contexts": ["MLflow Model Registry: fraud-detector-champion Versão 3 está em Production. Algoritmo: XGBoost. Métricas: AUC 1.0000, Recall 1.0, F1 0.9877."],
     "category": "model_registry"
   },
   {
@@ -25,8 +25,8 @@
   },
   {
     "question": "Por que o XGBoost foi escolhido como champion em vez do MLP?",
-    "ground_truth": "XGBoost tem AUC 0.9997 e Recall 1.0 na versão 3, superior ao MLP. XGBoost demonstrou melhor capacidade de detecção de fraude com baixo erro.",
-    "contexts": ["Comparativo de Modelos: Champion (XGBoost v3) AUC 0.9997 vs Challenger (MLP v1) AUC 0.9903. O XGBoost apresenta melhor separação de classes e precisão superior."],
+    "ground_truth": "O XGBoost (champion v3) tem AUC 1.0000, Recall 1.0, Precision 0.9756 e F1 0.9877. O MLP (challenger v1) também tem Recall 1.0, mas Precision 0.5128 e F1 0.678: detecta todas as fraudes à custa de muitos falsos positivos. O XGBoost foi escolhido pelo melhor equilíbrio entre detecção e falsos positivos.",
+    "contexts": ["Comparativo de Modelos: Champion (XGBoost v3) AUC 1.0000, Recall 1.0, Precision 0.9756, F1 0.9877. Challenger (MLP v1) AUC 0.9903, Recall 1.0, Precision 0.5128, F1 0.678."],
     "category": "model_registry"
   },
   {
@@ -49,7 +49,7 @@
   },
   {
     "question": "Mostre casos de fraude com device novo no histórico.",
-    "ground_truth": "Casos confirmados de fraude no histórico envolvendo o uso de device novo incluem as transações TXN_009971 (R$1912.67), TXN_009874 (R$1918.88), TXN_009899 (R$1763.46), TXN_009985 (R$339.60) e TXN_009848 (R$356.58). O principal padrão de risco associado é o uso do novo dispositivo para transacionar em menos de 30 minutos após o acesso ou para realizar compras de madrugada em varejo online, indicando possível account takeover.",
+    "ground_truth": "Sim, é o padrão mais comum: 169 das 200 fraudes do histórico usam device novo. Exemplos de fraudes confirmadas com device novo: TXN_009971 (R$1912.67), TXN_009874 (R$1918.88), TXN_009899 (R$1763.46), TXN_009985 (R$339.60) e TXN_009848 (R$356.58). Device novo combinado com transação em menos de 30 minutos após o acesso é forte indicador de account takeover.",
     "contexts": [
       "Regras de Fraude - Indicadores Críticos: Device novo combinado com transação em menos de 30 minutos após acesso é forte indicador de fraude. Compras em categorias de entretenimento e varejo online à madrugada com device novo combinam múltiplos fatores de risco.",
       "Base de Dados de Transações - Casos Históricos de Fraude com Flag de Device Novo: TXN_009971; TXN_009874; TXN_009899; TXN_009985; TXN_009848."
@@ -58,19 +58,19 @@
   },
   {
     "question": "Existe algum padrão de fraude relacionado a transações na madrugada?",
-    "ground_truth": "Sim. Existe um padrão de Alto Impacto indicando que transações realizadas na madrugada (entre 00h e 06h) apresentam uma probabilidade 3 vezes maior de serem fraudulentas. Casos históricos confirmados com esse padrão incluem as transações TXN_009971 (R$1912.67), TXN_009912 (R$214.06), TXN_009894 (R$4106.67), TXN_009979 (R$1549.52) e TXN_009953 (R$254.54).",
+    "ground_truth": "Sim. Transações entre 00h e 06h concentram fraude: 31,9% delas são fraude, contra 0,44% no restante do dia — cerca de 72 vezes mais. 158 das 200 fraudes do histórico ocorreram na madrugada. Exemplos: TXN_009971 (R$1912.67), TXN_009912 (R$214.06), TXN_009894 (R$4106.67), TXN_009979 (R$1549.52) e TXN_009953 (R$254.54).",
     "contexts": [
-      "Documento de Regras de Negócio: Transações entre 00h e 06h apresentam probabilidade 3x maior de fraude. Fraudadores preferem este horário devido à menor vigilância.",
+      "Documento de Regras de Negócio: Transações entre 00h e 06h concentram fraude — 31,9% delas são fraude, contra 0,44% no restante do dia.",
       "Base Histórica de Fraudes (Madrugada): TXN_009971, TXN_009912, TXN_009894, TXN_009979, TXN_009953."
     ],
     "category": "rag_search"
   },
   {
     "question": "Mostre casos de fraude com device novo e IP de risco alto.",
-    "ground_truth": "Os casos de fraude confirmados que apresentam a combinação crítica de device novo e IP de risco alto são: TXN_009887 (R$1365.38), TXN_009933 (R$1222.81), TXN_009985 (R$339.60), TXN_009848 (R$356.58) e TXN_009916 (R$1200.56). Essa combinação é um forte indicador de Account Takeover.",
+    "ground_truth": "118 das 200 fraudes do histórico combinam device novo com ip_risk_score acima de 0.7. Exemplos: TXN_009916 (R$1200.56, IP 0.932), TXN_009933 (R$1222.81, IP 0.899), TXN_009848 (R$356.58, IP 0.773), TXN_009800 (R$164.68, IP 0.809) e TXN_009802 (R$1642.30, IP 0.818). Essa combinação é um forte indicador de Account Takeover.",
     "contexts": [
       "Regras de Fraude: A combinação de 'device novo' com 'IP de risco alto' indica Account Takeover. O risco é amplificado em compras rápidas ou na madrugada.",
-      "Base de Casos Confirmados: TXN_009887, TXN_009933, TXN_009985, TXN_009848, TXN_009916."
+      "Base de Casos Confirmados: TXN_009916, TXN_009933, TXN_009848, TXN_009800, TXN_009802."
     ],
     "category": "rag_search"
   },
@@ -85,8 +85,8 @@
   },
   {
     "question": "Qual o AUC do modelo em produção?",
-    "ground_truth": "O fraud-detector-champion v3 tem AUC 0.9997, indicando capacidade quase perfeita de distinguir fraudes de transações legítimas.",
-    "contexts": ["MLflow Model Registry: O modelo 'fraud-detector-champion' versão 3 (Production) possui AUC de 0.9997."],
+    "ground_truth": "O fraud-detector-champion v3 tem AUC 1.0000: no conjunto de teste, separa perfeitamente fraudes de transações legítimas. Esse valor reflete dados sintéticos de alta separabilidade.",
+    "contexts": ["MLflow Model Registry: O modelo 'fraud-detector-champion' versão 3 (Production) possui AUC de 1.0000."],
     "category": "model_registry"
   },
   {
@@ -121,14 +121,14 @@
   },
   {
     "question": "Mostre as regras de fraude mais relevantes para transações online.",
-    "ground_truth": "Canal online representa 50% das fraudes mas apenas 30% das transações legítimas. Combinado com madrugada e device novo, probabilidade de fraude superior a 90%.",
-    "contexts": ["Análise de Canal: Transações 'Online' possuem maior correlação com fraude. Risco escala se associado a madrugada e device novo."],
+    "ground_truth": "Canal online representa 50% das fraudes mas apenas 30% das transações legítimas. O risco escala com madrugada e device novo: online + madrugada + device novo tem 83% de fraude, e compras de entretenimento ou varejo online na madrugada com device novo passam de 90%.",
+    "contexts": ["Análise de Canal: Transações 'Online' possuem maior correlação com fraude — 50% das fraudes, 30% das legítimas. Online + madrugada + device novo: 83% de fraude; entretenimento/varejo online na madrugada com device novo: acima de 90%."],
     "category": "rag_search"
   },
   {
     "question": "Mostre casos de fraude com alto velocity nas últimas 24 horas.",
-    "ground_truth": "Velocity_24h alto é padrão de card testing. Fraudadores testam cartões clonados com transações rápidas antes de compras maiores. Velocity acima de 3 por hora é anormal.",
-    "contexts": ["Monitoramento: Padrão 'velocity_24h' elevado é classificado como comportamento de teste de cartão."],
+    "ground_truth": "Fraudes têm velocity_24h bem mais alto: média de 12,5 transações nas últimas 24h, contra 5,0 nas legítimas; 153 das 200 fraudes têm velocity_24h de 10 ou mais. Exemplos: TXN_009800 (velocity_24h 10), TXN_009801 (14), TXN_009802 (10), TXN_009803 (19) e TXN_009805 (11). Velocity alta é associada a card testing e a rajadas de fraude.",
+    "contexts": ["Monitoramento: Padrão 'velocity_24h' elevado é classificado como comportamento de teste de cartão. Fraudes: velocity_24h médio 12,5; legítimas: 5,0."],
     "category": "rag_search"
   },
   {
@@ -139,14 +139,14 @@
   },
   {
     "question": "O que significa score de fraude 1.0?",
-    "ground_truth": "Score 1.0 é certeza máxima de fraude. Threshold de decisão é 0.5 — acima disso é FRAUDE. Score 1.0 aciona ação BLOQUEAR imediatamente.",
+    "ground_truth": "Score 1.0 é a probabilidade máxima de fraude estimada pelo modelo. O threshold de decisão é 0.5 — a partir dele a transação é classificada como FRAUDE — e scores a partir de 0.8 têm ação sugerida BLOQUEAR. A ação é uma recomendação: a decisão final é do analista humano.",
     "contexts": ["Lógica do Modelo: Score representa probabilidade de fraude. Threshold: 0.5. Score 1.0 é confiança total."],
     "category": "explain_prediction"
   },
   {
-    "question": "O que é is_urgent e por que tem alta importância?",
-    "ground_truth": "is_urgent combina device novo com transação em menos de 30 minutos — padrão clássico de account takeover. Correlação 0.770 com fraude, a mais alta do dataset.",
-    "contexts": ["Feature Engineering: 'is_urgent' = True se (device_novo = True AND tempo_acesso < 30min). Correlação: 0.770."],
+    "question": "O que é is_urgent e por que é um sinal forte de fraude?",
+    "ground_truth": "is_urgent combina device novo com transação em menos de 30 minutos — padrão clássico de account takeover. Tem correlação de 0.770 com fraude, a mais alta do dataset. Ainda assim, sua importância no modelo XGBoost é baixa (cerca de 0.002), porque o modelo já usa time_since_last_txn_min, que contém a mesma informação de tempo.",
+    "contexts": ["Feature Engineering: 'is_urgent' = True se (device_novo = True AND tempo_acesso < 30min). Correlação: 0.770. Importância no XGBoost: ~0.002; time_since_last_txn_min domina com 0.9367."],
     "category": "explain_prediction"
   },
   {

@@ -26,6 +26,7 @@ class FakeEmbedder:
 class FakeCollection:
     def __init__(self, query_result=None):
         self.upserts = []
+        self.queries = []
         self.query_result = query_result or {"ids": [[]], "documents": [[]], "metadatas": [[]], "distances": [[]]}
 
     def upsert(self, **kwargs):
@@ -34,7 +35,8 @@ class FakeCollection:
     def count(self):
         return sum(len(u["ids"]) for u in self.upserts)
 
-    def query(self, **_kwargs):
+    def query(self, **kwargs):
+        self.queries.append(kwargs)
         return self.query_result
 
 
@@ -326,8 +328,13 @@ def test_explain_com_modelo_real():
 # query_model_registry_tool (MlflowClient simulado)
 # ─────────────────────────────────────────────
 
-def _registry_client(monkeypatch, versions=None, erro=None):
+def _registry_client(monkeypatch, versions=None, erro=None, registrados=("fraud-detector-champion",)):
     class Client:
+        def search_registered_models(self):
+            if erro:
+                raise erro
+            return [SimpleNamespace(name=n) for n in registrados]
+
         def search_model_versions(self, filtro):
             if erro:
                 raise erro
@@ -342,6 +349,12 @@ def test_registry_lista_versoes(monkeypatch):
     _registry_client(monkeypatch, [versao])
     saida = tools._query_model_registry_fn("fraud-detector-champion")
     assert "Versão 3" in saida and "Stage: production" in saida and "Recall: N/A" in saida
+
+
+def test_registry_lista_todos_os_modelos_registrados(monkeypatch):
+    _registry_client(monkeypatch, [], registrados=("fraud-detector-champion", "fraud-detector-challenger"))
+    saida = tools._query_model_registry_fn("fraud-detector-champion")
+    assert "MODELOS REGISTRADOS (2): fraud-detector-challenger, fraud-detector-champion" in saida
 
 
 def test_registry_modelo_sem_versoes(monkeypatch):
@@ -378,6 +391,24 @@ def test_query_transactions_monta_resposta(monkeypatch):
     assert "Regras de fraude relevantes" in saida
     assert "PSI mede drift" in saida
     assert "irrelevante" not in saida  # relevância 0.1 < 0.3
+
+
+def test_query_transactions_busca_fraudes_e_legitimas_separadamente(monkeypatch):
+    transacoes = FakeCollection(SIMILARES)
+    client = FakeClient(collections={"transactions": transacoes, "fraud_rules": FakeCollection(REGRAS)})
+    monkeypatch.setattr(tools, "_get_rag", lambda: (client, FakeEmbedder()))
+    saida = tools._query_transactions_fn("casos de fraude com device novo")
+
+    assert [q["where"] for q in transacoes.queries] == [{"is_fraud": 1}, {"is_fraud": 0}]
+    assert [q["n_results"] for q in transacoes.queries] == [5, 3]
+    # o fake devolve as mesmas linhas nas duas buscas: cada transação aparece uma vez só
+    assert saida.count("TXN_000001") == 1 and saida.count("TXN_000002") == 1
+
+
+def test_search_similar_transactions_sem_filtro_nao_restringe_classe():
+    transacoes = FakeCollection(SIMILARES)
+    rag_pipeline.search_similar_transactions("x", FakeClient(collections={"transactions": transacoes}), FakeEmbedder())
+    assert transacoes.queries[0]["where"] is None
 
 
 def test_query_transactions_sem_knowledge_base(monkeypatch):

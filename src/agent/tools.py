@@ -172,12 +172,17 @@ def _query_model_registry_fn(input_str: str) -> str:
     try:
         mlflow.set_tracking_uri(MLFLOW_URI)
         client = mlflow.tracking.MlflowClient()
+        registered = sorted(m.name for m in client.search_registered_models())
         versions = client.search_model_versions(f"name='{model_name}'")
 
-        if not versions:
-            return f"Modelo '{model_name}' não encontrado no registry."
+        # A lista de modelos registrados vai em toda resposta: responde "quais/quantos modelos existem"
+        # sem precisar de outro parâmetro na tool.
+        output = f"MODELOS REGISTRADOS ({len(registered)}): {', '.join(registered) or 'nenhum'}\n\n"
 
-        output = f"MODELO: {model_name}\n\n"
+        if not versions:
+            return output + f"Modelo '{model_name}' não encontrado no registry."
+
+        output += f"MODELO: {model_name}\n\n"
         for v in versions:
             tags = v.tags
             output += (
@@ -212,8 +217,11 @@ def _query_transactions_fn(input_str: str) -> str:
     try:
         client, embedder = _get_rag()
 
-        similar = search_similar_transactions(
-            query, client, embedder, n_results=5
+        # Fraudes e legítimas são buscadas separadamente: numa busca só, as legítimas (98% da base)
+        # ocupam quase todos os resultados e os casos de fraude não aparecem.
+        similar = (
+            search_similar_transactions(query, client, embedder, n_results=5, is_fraud=1)
+            + search_similar_transactions(query, client, embedder, n_results=3, is_fraud=0)
         )
         rules = search_fraud_rules(query, client, embedder, n_results=2)
 
@@ -235,6 +243,11 @@ def _query_transactions_fn(input_str: str) -> str:
             kb_docs = []
 
         output = f"CASOS SIMILARES para: '{query}'\n\n"
+
+        unicas: dict[str, dict] = {}
+        for s in similar:
+            unicas.setdefault(s["transaction_id"], s)
+        similar = list(unicas.values())
 
         frauds = [s for s in similar if s["status"] == "FRAUDE"]
         legit = [s for s in similar if s["status"] == "LEGITIMA"]
@@ -296,7 +309,8 @@ query_model_registry_tool = Tool(
     description=(
         "Consulta o MLflow Model Registry para informações sobre modelos em produção. "
         "Use quando perguntarem sobre métricas do modelo, qual versão está em produção, "
-        "AUC, recall, ou histórico de versões. "
+        "AUC, recall, histórico de versões ou quais/quantos modelos estão registrados "
+        "(a resposta sempre lista todos os modelos registrados). "
         "Input: apenas o nome exato do modelo, sem texto adicional. "
         "Exemplos de input válido: fraud-detector-champion | fraud-detector-challenger"
     ),
