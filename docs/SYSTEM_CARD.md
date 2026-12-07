@@ -87,7 +87,7 @@ O sistema opera como um **ML Copilot** — um assistente conversacional para ana
 
 | Métrica | Valor |
 |---|---|
-| **AUC-ROC** | 0.9997 |
+| **AUC-ROC** | 1.0000 |
 | **Recall** | 1.0000 |
 | **F1-Score** | 0.9877 |
 
@@ -98,10 +98,12 @@ O sistema opera como um **ML Copilot** — um assistente conversacional para ana
 #### Linha de comprimento: 88 → 150 caracteres
 O padrão `ruff` foi configurado com `line-length = 150` (em vez do default 88) para acomodar strings de regras de negócio e mensagens de log do domínio de fraude que excedem 88 caracteres sem quebra semântica natural. A configuração está em `pyproject.toml`.
 
-#### Cobertura de testes: 36%
-Medida em 06/12/2026 com `pytest tests/` (`--cov=src`): 77 testes passaram, com cobertura de 36% das linhas de `src/`. O número fica abaixo do threshold típico de 60% porque partes do código dependem de serviços externos (API do Gemini, MLflow server, vector store) que não são mockados no escopo do projeto.
+#### Cobertura de testes: 88%
+Medida em 06/12/2026 com `make test`: 141 testes passaram, com cobertura de 88% das linhas de `src/`. O CI exige no mínimo 80% (`--cov-fail-under=80`) e falha abaixo disso.
 
-O que os testes cobrem: guardrails de entrada e saída, schemas das tools e a integração deles com os endpoints `/chat` e `/predict` (`tests/test_guardrails.py`); `/health` e `/predict` de ponta a ponta com o modelo `champion_v3.joblib` (`tests/test_api.py`); e o pipeline de features (`tests/test_features.py`). Os dois testes de `/predict` com o modelo real só rodam quando `data/processed/features.csv` está presente e são pulados caso contrário.
+Os serviços externos são substituídos nos testes: MLflow roda em SQLite temporário; Chroma, o embedder e o Gemini são dublês em memória; o subprocess de inferência é simulado. Assim os testes não dependem de rede nem de chave de API. O que fica sem cobertura são, em sua maioria, os blocos `if __name__ == "__main__"` dos scripts.
+
+No CI, o modelo (`models/champion_v3.joblib`) e o `data/processed/features.csv` não estão disponíveis — não são versionados no git — e os 4 testes que dependem deles são pulados; localmente eles rodam. Em uma simulação do ambiente do CI, a cobertura ficou em 87%.
 
 #### Ollama → Groq → Gemini 2.5 Flash
 O LLM do agente passou por duas migrações. Primeiro, Ollama foi descartado porque o Phi-3 Mini entrava em loop de raciocínio e travava o M1. O Groq com LLaMA 3.3 70B Versatile resolveu a estabilidade, mas o limite diário de 100k tokens esgotava rapidamente com o golden set de 25 perguntas, inviabilizando a avaliação RAGAS. A solução definitiva foi migrar para **Google Gemini 2.5 Flash**, que oferece limite mais generoso e integração nativa com os embeddings já utilizados no RAG (`models/gemini-embedding-001`), eliminando dependência de múltiplos provedores.
@@ -311,9 +313,10 @@ Cinco cenários de adversarial testing documentados em `docs/RED_TEAM_REPORT.md`
 |---|---|
 | Lint | ruff (line-length = 150) |
 | Type check | mypy |
-| Security scan | bandit |
-| Testes | pytest (cobertura: 14% — ver justificativa na Seção 3.3) |
-| Pipeline | GitHub Actions (lint → test → build) |
+| Security scan | bandit (`make security`) |
+| Dependências | pip-audit (`make audit`), com lista de risco aceito justificada |
+| Testes | pytest (cobertura: 88%, mínimo de 80% exigido no CI) |
+| Pipeline | GitHub Actions: lint → tipos → bandit → pip-audit → testes; qualquer etapa com falha reprova o build |
 | Pre-commit | .pre-commit-config.yaml |
 
 ---

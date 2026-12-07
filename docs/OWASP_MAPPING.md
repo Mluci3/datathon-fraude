@@ -156,7 +156,7 @@ As seguintes ameaças do OWASP Top 10 LLM foram avaliadas e consideradas fora do
 |---|---|---|
 | LLM03 | Training Data Poisoning | Modelo treinado offline em dataset estático versionado via DVC — sem ingestão dinâmica de dados de treino |
 | LLM04 | Model Denial of Service | Ambiente acadêmico sem exposição pública — rate limiting não é prioridade neste escopo |
-| LLM05 | Supply Chain Vulnerabilities | Mitigação parcial. O CI executa `bandit -r src/ -ll` (análise estática do código, não das dependências), mas com `\|\| true`, ou seja, achados não falham o build. Não há auditoria de dependências (`pip-audit`) até esta versão. Limitação declarada; correção prevista no CI |
+| LLM05 | Supply Chain Vulnerabilities | Mitigado no CI: `bandit` (código) e `pip-audit` (dependências) reprovam o build. Dependências diretas com versão mínima e teto no `pyproject.toml`. Risco aceito, sem correção publicada: `chromadb` PYSEC-2026-311/-3813/-3814/-3815 (servidor Chroma; aqui roda via docker só em localhost, sem `trust_remote_code` e sem RBAC multi-tenant) e `diskcache` PYSEC-2026-2447 (pickle no diretório de cache; exige acesso de escrita a ele). Lista mantida no `Makefile` (`AUDIT_IGNORE`) |
 | LLM08 | Excessive Agency | Agente não tem capacidade de escrita — todas as tools são read-only em relação a dados de produção |
 | LLM10 | Model Theft | Modelo treinado em dados sintéticos sem valor comercial direto — baixo incentivo para extração sistemática |
 

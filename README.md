@@ -31,9 +31,11 @@ Este projeto foi desenvolvido individualmente sem o enunciado formal da empresa 
 
 | Métrica | Valor |
 |---|---|
-| AUC-ROC | 0.9997 |
+| AUC-ROC | 1.0000 |
 | Recall | 1.0000 |
 | Precision | 0.9756 |
+
+> AUC calculada sobre a probabilidade prevista (`predict_proba`). Versões anteriores desta documentação informavam 0.9997, valor obtido aplicando a AUC sobre a predição binária (0/1), o que a subestima. Recalculado em 06/12/2026 com `models/champion_v3.joblib` na mesma divisão de teste (20%, `random_state=42`, estratificada: 2.000 transações, 40 fraudes); precision, recall e F1 conferem com os valores documentados.
 | F1-Score | 0.9877 |
 
 ### Avaliação do Agente (RAGAS — Run 3)
@@ -70,7 +72,7 @@ A indexação da knowledge base conceitual (Run 1→2) elevou o faithfulness; a 
 
 > As métricas acima são excelentes porque o modelo foi treinado e avaliado em **dados sintéticos**. Elas **não devem ser lidas como o desempenho esperado em produção real**.
 
-**Por que as métricas são tão altas (AUC 0.9997, Recall 1.0):**
+**Por que as métricas são tão altas (AUC 1.0, Recall 1.0):**
 - O dataset é 100% sintético (10.000 transações, ~2% de fraude, `seed=42`, gerado com SDV e versionado via DVC). Como os padrões de fraude são gerados a partir de regras e distribuições conhecidas, as classes ficam muito mais **separáveis** do que em dados reais — por isso AUC ~1.0 e Recall 1.0.
 - Em fraude real os padrões são ruidosos, mudam no tempo (*concept drift*) e os fraudadores se adaptam de forma adversarial. Métricas quase perfeitas são esperadas em dados sintéticos separáveis, não em produção.
 

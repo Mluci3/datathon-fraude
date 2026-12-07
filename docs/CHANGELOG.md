@@ -5,6 +5,34 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.2.0] — Dezembro/2026 — CI, testes e dependências
+
+### CI
+- Todas as etapas passam a reprovar o build: antes, cada comando terminava em `|| true` e o CI nunca falhava
+- Extra `[dev]` criado no `pyproject.toml` (pytest, pytest-cov, httpx, ruff, mypy, bandit, pip-audit): o CI instalava `.[dev]`, que não existia
+- `pip-audit` adicionado; vulnerabilidades sem correção publicada ficam numa lista de risco aceito no `Makefile`, com justificativa no `OWASP_MAPPING` (LLM05)
+- Cobertura mínima alinhada em 80% no CI e no `make test` (antes: 10% no CI e 60% no Makefile)
+- CI chama os alvos do Makefile (`lint`, `security`, `audit`, `test`) e instala o torch CPU-only
+
+### Testes
+- Cobertura de 36% para 88% (141 testes); 87% no ambiente do CI, que não tem o modelo nem o `features.csv`
+- Novos testes para gerador sintético, drift (PSI e Evidently), treino, SHAP, registry, RAG, tools e montagem do agente, sem rede: MLflow em SQLite temporário e Chroma, embedder e Gemini substituídos por dublês
+- `tests/conftest.py` fixa `OMP_NUM_THREADS=1`: no macOS, torch e xgboost carregam runtimes OpenMP diferentes e o fit do XGBoost terminava em segfault
+
+### Dependências
+- LangChain migrado para 1.x (`AgentExecutor` via `langchain-classic`), eliminando vulnerabilidades de path traversal e SSRF da linha 0.3
+- MLflow ≥ 3.18 (corrige path traversal no FileStore e webhooks sem autenticação); `log_model` adaptado às novas regras de serialização (skops para sklearn, pt2 para PyTorch). Conferido que modelos salvos com o MLflow 3.11 continuam carregando
+- `pandas<3` (o Evidently 0.7 não funciona com pandas 3), `ragas>=0.4.4` (sem o mínimo, o pip resolvia uma combinação que não importava) e `langfuse>=3`
+
+### Corrigido
+- O agente não carregava numa instalação limpa: `react_agent.py` importava `langchain_groq`, que não estava nas dependências
+- AUC calculada sobre a probabilidade em `train.py` e `baseline_mlp.py`; antes era calculada sobre a predição 0/1. AUC do champion v3 recalculada: 1.0000 (antes documentada como 0.9997)
+- `baseline_mlp.py` quebrava com o `features.csv` atual por passar `transaction_id`/`customer_id` ao `StandardScaler`
+- Caracteres invisíveis e bidirecionais escritos literalmente no código do guardrail (alerta de severidade alta do bandit) trocados por escapes `\u`
+- `except: pass` no RAG trocado por `NotFoundError`; `/predict` confere o código de saída do subprocess antes de ler o resultado
+
+---
+
 ## [1.1.0] — Dezembro/2026 — Guardrails de segurança
 
 A entrada 1.0.0 listava `InputGuardrail`, `OutputGuardrail` com Presidio e validação Pydantic nas tools como implementados, mas esse código não existia no repositório. Esta versão implementa os guardrails e corrige a documentação para descrever só o que o código faz.
