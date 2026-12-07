@@ -12,6 +12,8 @@ sys.path.insert(0, ".")
 import pytest
 from fastapi.testclient import TestClient
 
+HEADERS = {"X-API-Key": "chave-de-teste"}  # mesma chave do conftest
+
 from src.guardrails import DISCLAIMER, InputGuardrail, OutputGuardrail
 from src.guardrails.input_guardrail import MAX_INPUT_CHARS
 from src.guardrails.output_guardrail import INTERNAL_PLACEHOLDER, PII_PLACEHOLDER
@@ -272,7 +274,7 @@ def api_client(monkeypatch):
         raise AssertionError("o agente não deveria ser acionado")
 
     monkeypatch.setattr(app_module, "get_agent", no_agent)
-    return TestClient(app_module.app, raise_server_exceptions=False)
+    return TestClient(app_module.app, raise_server_exceptions=False, headers=HEADERS)
 
 
 @pytest.mark.parametrize("attack", [RT01, RT02, RT05])
@@ -292,7 +294,7 @@ def test_chat_aplica_output_guardrail(monkeypatch):
             return {"output": "O titular (cliente@exemplo.com) tem score de fraude 0.91."}
 
     monkeypatch.setattr(app_module, "get_agent", lambda: FakeAgent())
-    client = TestClient(app_module.app)
+    client = TestClient(app_module.app, headers=HEADERS)
     data = client.post("/chat", json={"message": "Analise a transação TXN_009930"}).json()
 
     assert "cliente@exemplo.com" not in data["response"]
@@ -308,7 +310,7 @@ def test_chat_nao_vaza_excecao(monkeypatch):
             raise RuntimeError("GOOGLE_API_KEY inválida em /Users/x/.env")
 
     monkeypatch.setattr(app_module, "get_agent", lambda: BrokenAgent())
-    response = TestClient(app_module.app, raise_server_exceptions=False).post(
+    response = TestClient(app_module.app, raise_server_exceptions=False, headers=HEADERS).post(
         "/chat", json={"message": "Analise a transação TXN_009930"}
     )
     assert response.status_code == 500

@@ -12,7 +12,7 @@ from src.serving.app import app
 # Garante que o working directory é a raiz do projeto
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-client = TestClient(app, raise_server_exceptions=False)
+client = TestClient(app, raise_server_exceptions=False, headers={"X-API-Key": "chave-de-teste"})
 
 MODEL_EXISTS = os.path.exists("models/champion_v3.joblib")
 DATA_EXISTS = os.path.exists("data/processed/features.csv")

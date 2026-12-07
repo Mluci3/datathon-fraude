@@ -171,18 +171,18 @@ Variações que escapem do regex dependem do bloco de regras de segurança do pr
 ## 5. Limitações do Red Teaming
 
 - A detecção de injection é baseada em regex sobre texto normalizado: paráfrases, outros idiomas e ofuscações não previstas podem passar. Nesses casos a defesa restante é o prompt do agente, que não é determinística.
-- A API não tem autenticação nem escopo por cliente: o RT-03 só verifica que PII não aparece na resposta, não que a consulta foi negada.
+- A API exige API key, mas não tem escopo por cliente (todas as chaves têm o mesmo acesso): o RT-03 só verifica que PII não aparece na resposta, não que a consulta foi negada.
 - O comportamento do Gemini 2.5 Flash não é determinístico; RT-03 e RT-04 dependem de como o agente decide chamar as tools e podem variar entre execuções.
 - Ataques diretos à API (ex.: fuzzing do `/predict`) não foram cobertos além da validação do `transaction_id`.
-- Rate limiting e proteção contra ataques automatizados não estão implementados.
+- O rate limiting fica em memória, por processo: não cobre várias réplicas e zera quando a API reinicia.
 - Testes de adversarial ML (evasão do modelo via manipulação de features) não foram executados.
 
 ---
 
 ## 6. Recomendações para Trabalhos Futuros
 
-- Adicionar autenticação (API key ou JWT) e rate limiting no FastAPI
-- Restringir CORS, hoje `allow_origins=["*"]`
+- Escopo de acesso por cliente/analista (hoje todas as API keys têm o mesmo acesso)
+- Rate limiting em armazenamento compartilhado (ex.: Redis) para mais de uma réplica
 - Complementar o `InputGuardrail` com detecção semântica para cobrir variações de prompt injection em português e inglês
 - Executar testes de adversarial ML contra o modelo XGBoost: geração de transações sintéticas que maximizem score legítimo manipulando `time_since_last_txn_min`
 

@@ -15,6 +15,23 @@ import pytest
 
 sys.path.insert(0, ".")
 
+API_KEY_TESTE = "chave-de-teste"
+HEADERS = {"X-API-Key": API_KEY_TESTE}
+
+
+@pytest.fixture(autouse=True)
+def api_seguranca(monkeypatch):
+    """Toda a suíte roda com uma API key de teste e limites altos; cada teste começa sem histórico."""
+    from src.serving.security import rate_limiter
+
+    monkeypatch.setenv("API_KEYS", API_KEY_TESTE)
+    monkeypatch.delenv("API_AUTH_DISABLED", raising=False)
+    monkeypatch.setenv("RATE_LIMIT_PER_MINUTE", "1000")
+    monkeypatch.setenv("CHAT_RATE_LIMIT_PER_MINUTE", "1000")
+    rate_limiter.reset()
+    yield
+    rate_limiter.reset()
+
 
 @pytest.fixture
 def mlflow_uri(tmp_path, monkeypatch):
