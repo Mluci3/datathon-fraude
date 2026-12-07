@@ -169,7 +169,7 @@ def run_drift_detection(
     # ─────────────────────────────────────────────
     logger.info("Calculando PSI por feature...")
 
-    psi_results = {}
+    psi_results: dict[str, float | None] = {}
     for feature in reference_df.columns:
         try:
             psi = calculate_psi(reference_df[feature], current_df[feature])
@@ -184,7 +184,7 @@ def run_drift_detection(
 
             logger.info("  %s | PSI: %.4f | %s", feature.ljust(30), psi, status)
 
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — uma feature com erro não interrompe o relatório
             logger.warning("Erro calculando PSI para %s: %s", feature, e)
             psi_results[feature] = None
 
@@ -236,12 +236,12 @@ def run_drift_detection(
                 mlflow.log_metric("n_features_stable", n_stable)
                 mlflow.log_metric("n_features_warning", n_warning)
                 mlflow.log_metric("n_features_retrain_trigger", n_retrain)
-                for feature, psi in psi_results.items():
-                    if psi is not None:
-                        mlflow.log_metric(f"psi_{feature}", psi)
+                for feature, psi_value in psi_results.items():
+                    if psi_value is not None:
+                        mlflow.log_metric(f"psi_{feature}", psi_value)
                 mlflow.log_artifact(html_path)
                 logger.info("Métricas logadas no MLflow")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — MLflow é opcional para o relatório de drift
             logger.warning("MLflow indisponível: %s", e)
 
     return results

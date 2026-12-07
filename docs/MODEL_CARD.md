@@ -41,9 +41,9 @@ Dado o vetor de features de uma transação financeira, o modelo retorna:
 |---|---|
 | **Dataset** | enriched-v2 |
 | **Tipo** | Dados sintéticos — gerados para o desafio Datathon Fase 05 |
-| **Versionamento** | DVC (hash registrado no MLflow run associado ao modelo v3) |
+| **Versionamento** | Pipeline DVC (`dvc.yaml`); hashes de dados e modelo no `dvc.lock` |
 | **PII** | Ausente — dataset sintético sem informações pessoais reais |
-| **Armazenamento** | DVC remote — nunca commitado no Git |
+| **Armazenamento** | Não versionado no Git nem em DVC remote: gerado de forma determinística por `make pipeline` (seed 42) |
 
 ### 2.1 Características do Dataset
 
@@ -81,10 +81,12 @@ As features foram derivadas de dados brutos de transações. As transformações
 
 | Métrica | Valor |
 |---|---|
-| **AUC-ROC** | 0.9997 |
+| **AUC-ROC** | 1.0000 |
 | **Recall** | 1.0000 |
 | **F1-Score** | 0.9877 |
 | **Precision** | 0.9756 |
+
+> AUC calculada sobre a probabilidade prevista (`predict_proba`). Versões anteriores desta documentação informavam 0.9997, valor obtido aplicando a AUC sobre a predição binária (0/1), o que a subestima. Recalculado em 06/12/2026 com `models/champion_v3.joblib` na mesma divisão de teste (20%, `random_state=42`, estratificada: 2.000 transações, 40 fraudes); precision, recall e F1 conferem com os valores documentados.
 
 ### 4.2 Decisão sobre o Threshold
 
@@ -100,6 +102,8 @@ Esta decisão está registrada no `DATATHON_GAPS_E_DECISOES.md` como escolha de 
 | mlp-challenger-v2 | 0.9903 | 0.5128 | 1.0000 | 0.6780 | — | Challenger |
 | xgboost-champion | 0.9870 | 0.9512 | 0.9750 | 0.9630 | 9723e431e03e48c0bcdf48541ebb70b0 | Superado |
 | xgboost-champion-v2 (dataset base) | 0.9622 | 0.9737 | 0.9250 | 0.9487 | 8ba5fa1325e8437c8d2e9ad59a5b17e7 | Superado |
+
+> Os valores de AUC-ROC desta tabela foram registrados no MLflow pelos scripts de treino da época, que calculavam a AUC sobre a predição binária (0/1) — por isso o `mlp-challenger` aparece com exatamente 0.5000. Os scripts foram corrigidos para usar a probabilidade; os modelos desta tabela ainda não foram reavaliados.
 | xgboost-champion-v2 (enriched) | 0.9997 | 0.9756 | 1.0000 | 0.9877 | 8ba5fa1325e8437c8d2e9ad59a5b17e7 | Superado |
 | **xgboost-champion-v3 (enriched-v2)** | **0.9997** | **0.9756** | **1.0000** | **0.9877** | **fe09a6fca4ef499f86ba57cda879d8fe** | **Production** |
 
@@ -173,13 +177,14 @@ PYTHONPATH=src python src/models/explainer.py --transaction_id <id>
 
 | Campo | Valor |
 |---|---|
-| **MLflow Experiment** | `fraud-detection` |
+| **MLflow Experiment** | `datathon-fraude` |
 | **Run ID (v3 — Production)** | `fe09a6fca4ef499f86ba57cda879d8fe` |
 | **Run ID (v2)** | `8ba5fa1325e8437c8d2e9ad59a5b17e7` |
 | **Run ID (v1)** | `9723e431e03e48c0bcdf48541ebb70b0` |
-| **Model Registry** | `fraud-detector-champion`, version 3, stage: Production |
-| **Dataset versão** | enriched-v2 (hash DVC registrado no run) |
-| **Artefatos registrados** | modelo joblib, feature importance chart, métricas de avaliação |
+| **Model Registry** | `fraud-detector-champion`, version 3, tag `stage=production` |
+| **Dataset versão** | enriched-v2 (o run registra o nome da versão; os hashes estão no `dvc.lock`) |
+| **Artefatos registrados** | modelo (flavor sklearn); métricas e parâmetros registrados no run |
+| **Reprodução** | `make pipeline` gera `models/champion_v3.joblib` com predições idênticas às do modelo v3 do registry (conferido em 06/12/2026) |
 
 ---
 
@@ -199,7 +204,7 @@ score = model.predict(transaction_df)
 ```python
 import joblib
 
-model = joblib.load("models/fraud_detector_champion_v3.joblib")
+model = joblib.load("models/champion_v3.joblib")
 score = model.predict_proba(transaction_df)[:, 1]
 ```
 

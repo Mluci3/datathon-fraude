@@ -5,11 +5,15 @@ Implementa estratégias de resiliência (Rate Limit e Exponential Backoff).
 import logging
 import os
 import time
+
 import chromadb
 import pandas as pd
+from chromadb.api import ClientAPI
+from chromadb.errors import NotFoundError
 from dotenv import load_dotenv
-from tenacity import retry, stop_after_attempt, wait_exponential
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
+from pydantic import SecretStr
+from tenacity import retry, stop_after_attempt, wait_exponential
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
@@ -19,7 +23,7 @@ CHROMA_HOST = os.getenv("CHROMA_HOST", "localhost")
 CHROMA_PORT = int(os.getenv("CHROMA_PORT", "8001"))
 EMBEDDING_MODEL = "models/gemini-embedding-001"
 
-def get_chroma_client() -> chromadb.HttpClient:
+def get_chroma_client() -> ClientAPI:
     """Retorna cliente Chroma conectado."""
     client = chromadb.HttpClient(host=CHROMA_HOST, port=CHROMA_PORT)
     logger.info("Chroma conectado em %s:%s", CHROMA_HOST, CHROMA_PORT)
@@ -28,9 +32,10 @@ def get_chroma_client() -> chromadb.HttpClient:
 def get_embedder() -> GoogleGenerativeAIEmbeddings:
     """Carrega modelo de embedding do Google."""
     logger.info("Carregando modelo de embedding: %s", EMBEDDING_MODEL)
+    api_key = os.getenv("GOOGLE_API_KEY")
     return GoogleGenerativeAIEmbeddings(
         model=EMBEDDING_MODEL,
-        google_api_key=os.getenv("GOOGLE_API_KEY")
+        api_key=SecretStr(api_key) if api_key else None,
     )
 
 @retry(stop=stop_after_attempt(5), wait=wait_exponential(multiplier=1, min=4, max=10))
@@ -54,7 +59,7 @@ def transaction_to_text(row: dict) -> str:
     )
 
 def index_transactions(
-    client: chromadb.HttpClient,
+    client: ClientAPI,
     embedder: GoogleGenerativeAIEmbeddings,
     path: str = "data/raw/transactions.csv",
     batch_size: int = 50,
@@ -65,8 +70,8 @@ def index_transactions(
         try:
             client.delete_collection("transactions")
             logger.info("Coleção 'transactions' antiga removida para reindexação total.")
-        except Exception:
-            pass
+        except NotFoundError:
+            logger.info("Coleção 'transactions' não existia; será criada.")
 
     collection = client.get_or_create_collection(
         name="transactions",
@@ -103,15 +108,15 @@ def index_transactions(
                 
         except Exception as e:
             logger.error("Erro crítico no lote %d: %s", i, e)
-            raise e
+            raise
 
-def index_fraud_rules(client: chromadb.HttpClient, embedder: GoogleGenerativeAIEmbeddings) -> None:
+def index_fraud_rules(client: ClientAPI, embedder: GoogleGenerativeAIEmbeddings) -> None:
     """Indexa regras de fraude completas."""
     try:
         client.delete_collection("fraud_rules")
         logger.info("🗑️ Coleção antiga de regras removida.")
-    except Exception:
-        pass
+    except NotFoundError:
+        logger.info("Coleção 'fraud_rules' não existia; será criada.")
 
     collection = client.get_or_create_collection(
         name="fraud_rules",
@@ -139,7 +144,7 @@ def index_fraud_rules(client: chromadb.HttpClient, embedder: GoogleGenerativeAIE
     collection.upsert(ids=ids, embeddings=embeddings, documents=texts, metadatas=[{"rule_id": r["id"]} for r in rules])
     logger.info("✅ Regras de fraude indexadas com sucesso: %d", collection.count())
 
-def search_similar_transactions(query: str, client: chromadb.HttpClient, embedder: GoogleGenerativeAIEmbeddings, n_results: int = 5) -> list:
+def search_similar_transactions(query: str, client: ClientAPI, embedder: GoogleGenerativeAIEmbeddings, n_results: int = 5) -> list:
     """Busca transações similares e retorna lista formatada."""
     collection = client.get_collection("transactions")
     query_embedding = embedder.embed_query(query)
@@ -165,7 +170,7 @@ def search_similar_transactions(query: str, client: chromadb.HttpClient, embedde
         })
     return similar
 
-def search_fraud_rules(query: str, client: chromadb.HttpClient, embedder: GoogleGenerativeAIEmbeddings, n_results: int = 3) -> list:
+def search_fraud_rules(query: str, client: ClientAPI, embedder: GoogleGenerativeAIEmbeddings, n_results: int = 3) -> list:
     """Busca regras de fraude relevantes."""
     collection = client.get_collection("fraud_rules")
     query_embedding = embedder.embed_query(query)
@@ -187,14 +192,14 @@ def search_fraud_rules(query: str, client: chromadb.HttpClient, embedder: Google
         for i in range(len(results["ids"][0]))
     ]
 
-def index_knowledge_base(client: chromadb.HttpClient, embedder: GoogleGenerativeAIEmbeddings, path: str = "data/knowledge_base/knowledge_base.json") -> None:
+def index_knowledge_base(client: ClientAPI, embedder: GoogleGenerativeAIEmbeddings, path: str = "data/knowledge_base/knowledge_base.json") -> None:
     """Indexa knowledge base conceitual do domínio de fraude."""
     import json
     try:
         client.delete_collection("knowledge_base")
         logger.info("Coleção antiga de knowledge_base removida.")
-    except Exception:
-        pass
+    except NotFoundError:
+        logger.info("Coleção 'knowledge_base' não existia; será criada.")
 
     collection = client.get_or_create_collection(
         name="knowledge_base",

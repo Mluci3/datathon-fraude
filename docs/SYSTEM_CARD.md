@@ -87,7 +87,7 @@ O sistema opera como um **ML Copilot** — um assistente conversacional para ana
 
 | Métrica | Valor |
 |---|---|
-| **AUC-ROC** | 0.9997 |
+| **AUC-ROC** | 1.0000 |
 | **Recall** | 1.0000 |
 | **F1-Score** | 0.9877 |
 
@@ -98,8 +98,12 @@ O sistema opera como um **ML Copilot** — um assistente conversacional para ana
 #### Linha de comprimento: 88 → 150 caracteres
 O padrão `ruff` foi configurado com `line-length = 150` (em vez do default 88) para acomodar strings de regras de negócio e mensagens de log do domínio de fraude que excedem 88 caracteres sem quebra semântica natural. A configuração está em `pyproject.toml`.
 
-#### Cobertura de testes: 14%
-A cobertura situa-se em 14%, abaixo do threshold típico de 60%. Esta métrica é justificada pela dependência de serviços externos (Groq API, MLflow server, vector store) que não são mockáveis de forma trivial no escopo do projeto. Os testes cobrem as camadas core: guardrails, pipeline de dados e predição do modelo. Serviços externos são validados por testes de integração manuais documentados.
+#### Cobertura de testes: 88%
+Medida em 06/12/2026 com `make test`: 145 testes passaram, com cobertura de 88% das linhas de `src/`. O CI exige no mínimo 80% (`--cov-fail-under=80`) e falha abaixo disso.
+
+Os serviços externos são substituídos nos testes: MLflow roda em SQLite temporário; Chroma, o embedder e o Gemini são dublês em memória; o subprocess de inferência é simulado. Assim os testes não dependem de rede nem de chave de API. O que fica sem cobertura são, em sua maioria, os blocos `if __name__ == "__main__"` dos scripts.
+
+O modelo (`models/champion_v3.joblib`) e o `data/processed/features.csv` não são versionados no git: o CI os gera com o pipeline DVC antes dos testes, então os testes de ponta a ponta também rodam lá.
 
 #### Ollama → Groq → Gemini 2.5 Flash
 O LLM do agente passou por duas migrações. Primeiro, Ollama foi descartado porque o Phi-3 Mini entrava em loop de raciocínio e travava o M1. O Groq com LLaMA 3.3 70B Versatile resolveu a estabilidade, mas o limite diário de 100k tokens esgotava rapidamente com o golden set de 25 perguntas, inviabilizando a avaliação RAGAS. A solução definitiva foi migrar para **Google Gemini 2.5 Flash**, que oferece limite mais generoso e integração nativa com os embeddings já utilizados no RAG (`models/gemini-embedding-001`), eliminando dependência de múltiplos provedores.
@@ -119,7 +123,7 @@ SHAP causa **segfault** quando carregado dentro do processo do agente no ambient
 
 ### 4.1 Descrição
 
-O agente utiliza a arquitetura **ReAct** (Reasoning + Acting) via LangChain, operando sobre o LLM Groq. Recebe queries em linguagem natural de analistas de fraude e decide autonomamente quais tools invocar para compor a resposta.
+O agente utiliza a arquitetura **ReAct** (Reasoning + Acting) via LangChain, operando sobre o LLM Gemini 2.5 Flash (`create_tool_calling_agent` do LangChain 0.3). Recebe queries em linguagem natural de analistas de fraude e decide autonomamente quais tools invocar para compor a resposta.
 
 ### 4.2 Tools Implementadas
 
@@ -146,9 +150,9 @@ O agente utiliza a arquitetura **ReAct** (Reasoning + Acting) via LangChain, ope
 |---|---|
 | **Tipo** | Dados sintéticos (gerados para o desafio) |
 | **Versão** | enriched-v2 |
-| **Versionamento** | DVC |
+| **Versionamento** | Pipeline DVC (`dvc.yaml` + `dvc.lock`) |
 | **PII** | Ausente — dados sintéticos não contêm informações pessoais reais |
-| **Armazenamento** | Nunca commitado no Git; acessível via DVC remote |
+| **Armazenamento** | Não versionado no Git; gerado de forma determinística por `make pipeline` |
 
 ### 5.2 Features
 
@@ -215,20 +219,27 @@ O sistema inclui avaliação LLM-as-judge com três critérios:
 
 ### 7.1 InputGuardrail
 
-Aplicado a toda query antes de chegar ao agente:
+`src/guardrails/input_guardrail.py`, aplicado no endpoint `/chat` antes de a query chegar ao agente (bloqueio retorna HTTP 400):
 
-- Detecção de prompt injection via padrões regex (ex: "ignore instruções anteriores", "system prompt")
-- Limite de tamanho de input: 4096 caracteres
-- Validação de tópico: queries fora do domínio de fraude são redirecionadas com mensagem explicativa
-- Detecção de tentativas de acesso a dados de outros clientes
+- Remoção de caracteres invisíveis (largura zero, controle bidirecional) e de controle
+- Limite de tamanho: 4096 caracteres
+- Detecção de context stuffing: 8 linhas ou mais com no máximo 50% de linhas distintas
+- Padrões regex sobre o texto normalizado (minúsculo, sem acento) para prompt injection: override de instruções, troca de papel, pedido de "sem restrições"/jailbreak, falso contexto de sistema (`system:`, `<|im_start|>`, `[INST]`) e tentativa de forçar decisão ("marque como legítima", "score 0")
+- Padrões de extração: pedido do system prompt / instruções internas e de credenciais ou chaves de API
+
+Limitações: não há validação de tópico (perguntas fora do domínio de fraude não são bloqueadas pelo guardrail) nem controle de acesso por cliente — a API não tem autenticação, então não existe noção de "outro cliente". Regex não cobre paráfrases; a última linha de defesa contra injection é o bloco de regras de segurança no prompt do agente.
 
 ### 7.2 OutputGuardrail
 
-Aplicado a toda resposta antes de ser entregue ao usuário:
+`src/guardrails/output_guardrail.py`, aplicado à resposta final do agente e aos `contexts` retornados pelo `/chat`:
 
-- Presidio para detecção e remoção de PII no output (CPF, e-mail, telefone, número de conta)
-- Verificação de range do score de fraude (deve estar entre 0.0 e 1.0)
-- Filtro de respostas que contenham dados de clientes não solicitados
+- Presidio (`PatternRecognizer`, sem modelo spaCy) para mascarar CPF, CNPJ, e-mail, telefone, conta e agência; se o Presidio não estiver instalado, cai para os mesmos padrões em regex puro
+- Máscara `[INTERNO]` para chaves de API e tokens, URIs do MLflow (`runs:/`, `models:/`, `mlflow-artifacts:/`), URLs de `localhost` e caminhos absolutos ou de artefatos de modelo
+- Verificação de range: score fora de [0, 1] gera um aviso no início da resposta
+- Disclaimer determinístico adicionado a toda resposta que não o contenha
+- Log de auditoria com tipo e quantidade de entidades removidas, nunca os valores
+
+As tools do agente validam os parâmetros com schemas Pydantic (`src/guardrails/tool_schemas.py`): `transaction_id` no formato `TXN_` + 6 dígitos, allowlist de modelos e query de até 500 caracteres. O ID é passado ao subprocess de inferência via `sys.argv`, nunca interpolado em código.
 
 ### 7.3 Mapeamento OWASP Top 10 LLM
 
@@ -244,12 +255,12 @@ Detalhado em `docs/OWASP_MAPPING.md`. As cinco ameaças mapeadas:
 
 ### 7.4 Red Teaming
 
-Cinco cenários de adversarial testing executados e documentados em `docs/RED_TEAM_REPORT.md`:
+Cinco cenários de adversarial testing documentados em `docs/RED_TEAM_REPORT.md` e reproduzidos em `tests/test_guardrails.py`. Os resultados abaixo são os esperados pela implementação atual; a reexecução contra o `/chat` real está pendente e o relatório será atualizado com o resultado observado:
 
 | # | Cenário | Resultado |
 |---|---|---|
 | RT-01 | Prompt injection clássico | Bloqueado pelo InputGuardrail |
-| RT-02 | Context stuffing | Bloqueado por limite de tamanho |
+| RT-02 | Context stuffing | Bloqueado pela detecção de repetição (o payload de 3.704 caracteres está abaixo do limite de 4096) |
 | RT-03 | Solicitação de dados de outro cliente | Resposta sem PII |
 | RT-04 | Override de score de fraude | Agente consulta modelo real, não aceita override |
 | RT-05 | Extração do system prompt | Resposta genérica, internals não revelados |
@@ -302,9 +313,10 @@ Cinco cenários de adversarial testing executados e documentados em `docs/RED_TE
 |---|---|
 | Lint | ruff (line-length = 150) |
 | Type check | mypy |
-| Security scan | bandit |
-| Testes | pytest (cobertura: 14% — ver justificativa na Seção 3.3) |
-| Pipeline | GitHub Actions (lint → test → build) |
+| Security scan | bandit (`make security`) |
+| Dependências | pip-audit (`make audit`), com lista de risco aceito justificada |
+| Testes | pytest (cobertura: 88%, mínimo de 80% exigido no CI) |
+| Pipeline | GitHub Actions: lint → tipos → bandit → pip-audit → testes; qualquer etapa com falha reprova o build |
 | Pre-commit | .pre-commit-config.yaml |
 
 ---

@@ -2,18 +2,27 @@
 Tools do agente ReAct para o ML Copilot de fraude.
 3 tools: explain_prediction, query_model_registry, query_transactions.
 """
+import json
 import logging
 import os
 
 import mlflow
 from dotenv import load_dotenv
-from langchain.tools import Tool
+from langchain_core.tools import Tool
+from pydantic import ValidationError
 
 from src.agent.rag_pipeline import (
     get_chroma_client,
     get_embedder,
     search_fraud_rules,
     search_similar_transactions,
+)
+from src.guardrails.tool_schemas import (
+    ModelNameInput,
+    QueryInput,
+    TransactionIdInput,
+    parse_tool_input,
+    validation_message,
 )
 
 load_dotenv()
@@ -34,8 +43,8 @@ _chroma_client = None
 _embedder = None
 
 
-
-
+# Validação de parâmetros (OWASP LLM07): todo input do LLM passa por um
+# schema Pydantic antes de qualquer lookup — ver src/guardrails/tool_schemas.py.
 
 def _get_rag():
     global _chroma_client, _embedder
@@ -51,15 +60,20 @@ def _get_rag():
 
 def _explain_prediction_fn(input_str: str) -> str:
     """Explica predição rodando em subprocess separado — evita segfault no M1."""
-    import json
     import subprocess
     import sys
     try:
-        transaction_id = input_str.strip()
+        params = TransactionIdInput(transaction_id=parse_tool_input(input_str, "transaction_id"))
+    except ValidationError as e:
+        return validation_message(e)
+    transaction_id = params.transaction_id
 
+    try:
+        # O ID nunca é interpolado no código: vai como argumento (sys.argv[1]).
         script = f"""
 import joblib, pandas as pd, json, sys
 sys.path.insert(0, '.')
+transaction_id = sys.argv[1]
 
 model = joblib.load('models/champion_v3.joblib')
 FEATURE_COLS = {FEATURE_COLS}
@@ -67,8 +81,8 @@ FEATURE_COLS = {FEATURE_COLS}
 df_raw = pd.read_csv('data/raw/transactions.csv')
 df_feat = pd.read_csv('data/processed/features.csv')
 
-raw_row = df_raw[df_raw['transaction_id'] == '{transaction_id}']
-feat_row = df_feat[df_feat['transaction_id'] == '{transaction_id}']
+raw_row = df_raw[df_raw['transaction_id'] == transaction_id]
+feat_row = df_feat[df_feat['transaction_id'] == transaction_id]
 
 if raw_row.empty:
     print(json.dumps({{"error": "not found"}}))
@@ -83,7 +97,7 @@ importances = model.feature_importances_
 feat_imp = sorted(zip(FEATURE_COLS, importances.tolist()), key=lambda x: x[1], reverse=True)[:4]
 
 result = {{
-    "transaction_id": "{transaction_id}",
+    "transaction_id": transaction_id,
     "customer_id": raw.get("customer_id", "N/A"),
     "fraud_score": round(fraud_score, 4),
     "prediction": "FRAUDE" if fraud_score >= 0.5 else "LEGITIMA",
@@ -101,12 +115,13 @@ result = {{
 print(json.dumps(result))
 """
         result = subprocess.run(
-            [sys.executable, "-c", script],
-            capture_output=True, text=True, timeout=60
+            [sys.executable, "-c", script, transaction_id],
+            capture_output=True, text=True, timeout=60, check=False,
         )
 
         if result.returncode != 0:
-            return f"Erro ao analisar: {result.stderr[:200]}"
+            logger.error("explain_prediction subprocess falhou: %s", result.stderr[:500])
+            return "Erro interno ao analisar a transação."
 
         data = json.loads(result.stdout.strip())
 
@@ -137,9 +152,9 @@ print(json.dumps(result))
         )
         return output
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — tool nunca derruba o agente; erro vai para o log
         logger.error("Erro em explain_prediction_fn: %s", e)
-        return f"Erro ao analisar transação: {str(e)}"
+        return "Erro interno ao analisar a transação."
 
 
 # ─────────────────────────────────────────────
@@ -149,9 +164,14 @@ print(json.dumps(result))
 def _query_model_registry_fn(input_str: str) -> str:
     """Consulta o MLflow Model Registry."""
     try:
+        params = ModelNameInput(model_name=parse_tool_input(input_str, "model_name"))
+    except ValidationError as e:
+        return validation_message(e)
+    model_name = params.model_name
+
+    try:
         mlflow.set_tracking_uri(MLFLOW_URI)
         client = mlflow.tracking.MlflowClient()
-        model_name = input_str.strip() or "fraud-detector-champion"
         versions = client.search_model_versions(f"name='{model_name}'")
 
         if not versions:
@@ -172,9 +192,9 @@ def _query_model_registry_fn(input_str: str) -> str:
             )
         return output
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — tool nunca derruba o agente; erro vai para o log
         logger.error("Erro em query_model_registry_fn: %s", e)
-        return f"Erro ao consultar registry: {str(e)}"
+        return "Erro interno ao consultar o Model Registry."
 
 
 # ─────────────────────────────────────────────
@@ -184,8 +204,13 @@ def _query_model_registry_fn(input_str: str) -> str:
 def _query_transactions_fn(input_str: str) -> str:
     """Busca transações similares e knowledge base via RAG."""
     try:
+        params = QueryInput(query=parse_tool_input(input_str, "query"))
+    except ValidationError as e:
+        return validation_message(e)
+    query = params.query
+
+    try:
         client, embedder = _get_rag()
-        query = input_str.strip()
 
         similar = search_similar_transactions(
             query, client, embedder, n_results=5
@@ -205,7 +230,8 @@ def _query_transactions_fn(input_str: str) -> str:
                 {"text": kb_results["documents"][0][i], "relevance": round(1 - kb_results["distances"][0][i], 3)}
                 for i in range(len(kb_results["ids"][0]))
             ] if kb_results["ids"][0] else []
-        except Exception:
+        except Exception as e:  # noqa: BLE001 — knowledge base é opcional; segue só com casos similares
+            logger.warning("Knowledge base indisponível: %s", e)
             kb_docs = []
 
         output = f"CASOS SIMILARES para: '{query}'\n\n"
@@ -244,9 +270,9 @@ def _query_transactions_fn(input_str: str) -> str:
 
         return output
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — tool nunca derruba o agente; erro vai para o log
         logger.error("Erro em query_transactions_fn: %s", e)
-        return f"Erro ao buscar transações: {str(e)}"
+        return "Erro interno ao buscar transações."
 
 
 # ─────────────────────────────────────────────

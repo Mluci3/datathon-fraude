@@ -4,6 +4,7 @@ Features modernas: device, IP risk, velocity temporal.
 """
 import logging
 import os
+from typing import Any
 
 import mlflow
 import pandas as pd
@@ -33,7 +34,7 @@ def load_champion() -> object:
     return model
 
 
-def explain_prediction(transaction: dict, model: object) -> dict:
+def explain_prediction(transaction: dict, model: Any) -> dict:
     """
     Explica a predição para uma transação via SHAP.
 

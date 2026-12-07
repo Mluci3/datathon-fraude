@@ -1,10 +1,12 @@
 """Testes da FastAPI."""
 import os
 import sys
+
 sys.path.insert(0, ".")
 
 import pytest
 from fastapi.testclient import TestClient
+
 from src.serving.app import app
 
 # Garante que o working directory é a raiz do projeto

@@ -1,0 +1,50 @@
+schema: '2.0'
+stages:
+  generate:
+    cmd: python src/data/synthetic_generator.py
+    deps:
+    - path: src/data/synthetic_generator.py
+      hash: md5
+      md5: 587952f654491007fb1833deffe0ab72
+      size: 7785
+    outs:
+    - path: data/raw/transactions.csv
+      hash: md5
+      md5: 9341c462963ba0d7ab63b6ed9d88801d
+      size: 1481694
+  features:
+    cmd: python src/features/feature_engineering.py
+    deps:
+    - path: data/raw/transactions.csv
+      hash: md5
+      md5: 9341c462963ba0d7ab63b6ed9d88801d
+      size: 1481694
+    - path: src/features/feature_engineering.py
+      hash: md5
+      md5: b6ba7756e3cdfcf6191d3ad26bd53bf1
+      size: 3898
+    outs:
+    - path: data/processed/features.csv
+      hash: md5
+      md5: a40eddb6f7b65982ab55d9acee2ab2f5
+      size: 848237
+  train:
+    cmd: python src/models/train.py --export
+    deps:
+    - path: data/processed/features.csv
+      hash: md5
+      md5: a40eddb6f7b65982ab55d9acee2ab2f5
+      size: 848237
+    - path: src/models/train.py
+      hash: md5
+      md5: 928fc4a07ae85e47990b23db6cc31847
+      size: 5209
+    outs:
+    - path: metrics/champion.json
+      hash: md5
+      md5: c4518097c6263296683b020792d71de2
+      size: 146
+    - path: models/champion_v3.joblib
+      hash: md5
+      md5: 5b64db871a11f6e86989ecf39d4731c0
+      size: 244477

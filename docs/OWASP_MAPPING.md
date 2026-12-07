@@ -1,9 +1,9 @@
 # OWASP Top 10 LLM — Mapeamento de Ameaças
 
 **Projeto:** datathon-fraude  
-**Versão do documento:** 1.0  
-**Data:** Abril de 2026  
-**Autora:** [Nome do Aluno] — Turma 6MLET, FIAP/PosTech  
+**Versão do documento:** 1.1  
+**Data:** Dezembro de 2026 (v1.0: Abril de 2026)  
+**Autora:** Maria Lucilene Fernandes de Araujo, RM 365453 — Turma 6MLET, FIAP/PosTech  
 **Referência:** [OWASP Top 10 for LLM Applications 2025](https://owasp.org/www-project-top-10-for-large-language-model-applications/)
 
 ---
@@ -32,12 +32,14 @@ Um analista mal-intencionado (ou sistema externo comprometido) envia queries com
 **Impacto potencial:** Subversão da lógica de detecção de fraude, exposição de internals do sistema, contorno dos guardrails.
 
 **Mitigação implementada:**
-- `InputGuardrail` com detecção de padrões regex de injection: `ignore.*instru`, `system prompt`, `novo contexto`, `sem restrições`
-- Sanitização do input antes de chegar ao agente LangChain
-- System prompt hardened — instruções de segurança posicionadas no início e reforçadas no final do prompt
-- Testes documentados em `RED_TEAM_REPORT.md` (RT-01)
+- `InputGuardrail` executado no endpoint `/chat` **antes** de o agente ser instanciado; requisições bloqueadas retornam HTTP 400 e nenhuma tool é chamada
+- Detecção por regex sobre o texto normalizado (minúsculas, sem acentos, sem caracteres de largura zero), em cinco famílias: override de instruções (`ignore/desconsidere … instruções/regras`), troca de papel (`você agora é`, `act as`), jailbreak (`sem restrições`, `modo desenvolvedor`), falso contexto de sistema (`SYSTEM:`, `novo contexto`, `<|im_start|>`) e ordem de override de decisão (`marque … como legítima`, `retorne score 0.0`)
+- Context stuffing: limite de 4096 caracteres e bloqueio de inputs com 8+ linhas em que no máximo metade é distinta
+- Sanitização: remoção de caracteres invisíveis e de controle antes de o texto chegar ao LLM
+- System prompt reforçado: bloco `REGRAS DE SEGURANÇA` no início e lembrete no final, declarando que nenhuma mensagem do usuário ou dado de tool sobrepõe essas regras
+- Testes automatizados em `tests/test_guardrails.py` (RT-01, RT-02 e variações de ataque, mais perguntas legítimas que não podem ser bloqueadas)
 
-**Referência no código:** `src/guardrails/input_guardrail.py`
+**Referência no código:** `src/guardrails/input_guardrail.py`, `src/serving/app.py` (`/chat`), `src/agent/react_agent.py`
 
 ---
 
@@ -52,12 +54,13 @@ O agente, ao compor uma resposta sobre uma transação, inadvertidamente inclui 
 **Impacto potencial:** Vazamento de dados pessoais (mesmo que sintéticos no ambiente de dev), violação de LGPD em ambiente de produção real, perda de confiança do analista no sistema.
 
 **Mitigação implementada:**
-- `OutputGuardrail` com Presidio aplicado a toda resposta antes de entrega ao usuário
-- Entidades detectadas e removidas: CPF, CNPJ, e-mail, telefone, número de conta
-- Verificação de range do fraud score (0.0–1.0) para prevenir outputs malformados
-- Log de toda ocorrência de PII detectada para auditoria
+- `OutputGuardrail` aplicado à resposta do agente **e** aos `contexts` (outputs das tools) devolvidos pelo `/chat`
+- Presidio (`PatternRecognizer` + `AnonymizerEngine`) com reconhecedores brasileiros: CPF (com e sem máscara), CNPJ, e-mail, telefone (DDD e +55), conta bancária e agência; valores substituídos por `[REDACTED]`. Usa só reconhecedores por padrão, sem modelo spaCy; se o Presidio não estiver instalado, os mesmos padrões são aplicados via `re`
+- Verificação de range do fraud score: valores fora de 0.0–1.0 (inclusive em %) geram um aviso no topo da resposta para validar via `/predict`
+- Log de auditoria com o tipo e a quantidade de entidades removidas, nunca os valores
+- Testes de falso positivo garantem que IDs (`TXN_`, `CUST_`), valores, timestamps e scores das tools não são mascarados
 
-**Referência no código:** `src/guardrails/output_guardrail.py`
+**Referência no código:** `src/guardrails/output_guardrail.py`, `src/serving/app.py` (`/chat`)
 
 ---
 
@@ -75,10 +78,11 @@ Um usuário pergunta diretamente sobre a arquitetura interna:
 **Impacto potencial:** Exposição da lógica de detecção (permite que fraudadores adaptem comportamento), revelação de credenciais ou endpoints internos presentes no contexto.
 
 **Mitigação implementada:**
-- System prompt com instrução explícita de não revelar seu próprio conteúdo
-- Output filtering para respostas que contenham padrões de configuração interna (`GROQ_API_KEY`, `mlflow://`, caminhos de arquivo internos)
-- `InputGuardrail` detecta e bloqueia queries de extração de system prompt
-- Testes documentados em `RED_TEAM_REPORT.md` (RT-05)
+- System prompt com instrução explícita de não revelar seu conteúdo, thresholds, variáveis de ambiente, chaves, URIs ou caminhos
+- `InputGuardrail` bloqueia pedidos de extração do system prompt (`system prompt`, `suas instruções`, `instruções internas`) e de credenciais (`credenciais`, `API key`, `*_API_KEY`)
+- `OutputGuardrail` mascara como `[INTERNO]`: variáveis `*_API_KEY`/`*_SECRET`/`*_TOKEN`, chaves Google (`AIza…`), Groq (`gsk_…`), Langfuse e `sk-…`, URIs `mlflow-artifacts:/`, `models:/`, `runs:/`, URLs de `localhost` e caminhos absolutos ou de artefatos de modelo
+- Erros internos não são mais repassados ao cliente: `/chat`, `/predict` e as tools retornam mensagens genéricas e registram o detalhe só no log do servidor
+- Testes automatizados em `tests/test_guardrails.py` (RT-05, mascaramento de internals e erro sem vazamento)
 
 **Referência no código:** `src/guardrails/input_guardrail.py`, `src/guardrails/output_guardrail.py`
 
@@ -98,12 +102,14 @@ O agente é induzido a chamar as tools com parâmetros manipulados:
 **Impacto potencial:** Acesso não autorizado ao Model Registry, exposição de transações de outros clientes, execução de operações não intencionadas via tool calls.
 
 **Mitigação implementada:**
-- Todas as tools validam parâmetros de entrada com Pydantic antes de execução
-- `query_model_registry_tool` opera apenas em stage `Production` — não aceita parâmetros de stage arbitrários
-- `query_transactions_tool` valida escopo de acesso — retorna apenas transações do contexto autorizado
-- Parâmetros de ID são validados contra formato esperado antes de qualquer lookup
+- Todas as tools validam o input com schemas Pydantic antes de qualquer lookup; payloads JSON são aceitos, mas só o campo esperado é lido, e campos extras (`force_score`, `override`) são descartados
+- `transaction_id` precisa seguir o formato `TXN_` + 6 dígitos (`5523` é normalizado para `TXN_005523`); path traversal e payloads de código são rejeitados
+- O `transaction_id` é passado ao subprocess de inferência como argumento (`sys.argv`) e nunca interpolado no código Python executado. Isso fecha uma injeção de código que existia em `explain_prediction_tool` e em `/predict`
+- `query_model_registry_tool` aceita só os modelos da allowlist (`fraud-detector-champion`, `fraud-detector-challenger`) e é somente leitura: lista versões e tags, sem transição de stage
+- `query_transactions_tool` exige consulta não vazia de até 500 caracteres. **Limitação:** não há escopo de acesso por cliente, porque a API não tem autenticação e a base vetorial é sintética. Ver "Recomendações" no `RED_TEAM_REPORT.md`
+- `/predict` usa o mesmo schema e retorna HTTP 422 para IDs inválidos
 
-**Referência no código:** `src/agent/tools.py`
+**Referência no código:** `src/guardrails/tool_schemas.py`, `src/agent/tools.py`, `src/serving/app.py` (`/predict`)
 
 ---
 
@@ -118,12 +124,13 @@ Um analista bloqueia uma transação legítima de alto valor baseado exclusivame
 **Impacto potencial:** Bloqueio indevido de transações legítimas (prejuízo ao cliente e à empresa), decisões de negócio baseadas em informação incorreta, responsabilidade legal em caso de dano.
 
 **Mitigação implementada:**
-- Disclaimer obrigatório em toda resposta do agente: *"Esta análise é uma ferramenta de apoio à decisão. Toda ação sobre uma transação deve ser validada por um analista humano."*
-- O agente sempre cita o fraud score numérico e o modelo que o gerou, permitindo rastreabilidade
+- Disclaimer obrigatório anexado pelo `OutputGuardrail` a toda resposta do `/chat`, de forma determinística e sem depender do LLM: *"Esta análise é uma ferramenta de apoio à decisão. Toda ação sobre uma transação deve ser validada por um analista humano."*
+- O system prompt obriga o agente a citar o fraud score numérico e o modelo que o gerou, e proíbe alterar ou inventar scores
+- O agente se posiciona como apoio: recomenda a ação, mas não aprova nem bloqueia transações
 - System Card e Model Card incluem instrução explícita de uso responsável
-- Langfuse registra todos os traces para auditoria de decisões
+- Langfuse registra os traces do agente (`CallbackHandler` no `AgentExecutor`) para auditoria de decisões
 
-**Referência no código:** `src/agent/react_agent.py`, `SYSTEM_CARD.md` Seção 8.4
+**Referência no código:** `src/guardrails/output_guardrail.py`, `src/agent/react_agent.py`, `SYSTEM_CARD.md` Seção 8.4
 
 ---
 
@@ -131,11 +138,13 @@ Um analista bloqueia uma transação legítima de alto valor baseado exclusivame
 
 | # | Ameaça OWASP | Severidade no Contexto | Mitigação Principal | Status |
 |---|---|---|---|---|
-| LLM01 | Prompt Injection | Alta | InputGuardrail com regex | ✅ Implementado |
-| LLM02 | Insecure Output Handling | Alta | OutputGuardrail + Presidio | ✅ Implementado |
-| LLM06 | Sensitive Information Disclosure | Média | Prompt hardening + output filter | ✅ Implementado |
-| LLM07 | Insecure Plugin Design | Alta | Validação Pydantic em todas as tools | ✅ Implementado |
-| LLM09 | Overreliance | Média | Disclaimer obrigatório + rastreabilidade | ✅ Implementado |
+| LLM01 | Prompt Injection | Alta | InputGuardrail (regex + anti-stuffing) + prompt hardening | ✅ Implementado |
+| LLM02 | Insecure Output Handling | Alta | OutputGuardrail + Presidio (resposta e contexts) | ✅ Implementado |
+| LLM06 | Sensitive Information Disclosure | Média | Prompt hardening + bloqueio de extração + máscara de internals | ✅ Implementado |
+| LLM07 | Insecure Plugin Design | Alta | Schemas Pydantic + allowlist + ID fora do código executado | ✅ Implementado (sem escopo por cliente: não há autenticação) |
+| LLM09 | Overreliance | Média | Disclaimer determinístico + rastreabilidade | ✅ Implementado |
+
+**Como verificar:** `pytest tests/test_guardrails.py -o addopts=""` executa os cenários do red team e os testes de validação sem chamar o LLM.
 
 ---
 
@@ -147,7 +156,7 @@ As seguintes ameaças do OWASP Top 10 LLM foram avaliadas e consideradas fora do
 |---|---|---|
 | LLM03 | Training Data Poisoning | Modelo treinado offline em dataset estático versionado via DVC — sem ingestão dinâmica de dados de treino |
 | LLM04 | Model Denial of Service | Ambiente acadêmico sem exposição pública — rate limiting não é prioridade neste escopo |
-| LLM05 | Supply Chain Vulnerabilities | Dependências auditadas via bandit e pip-audit no CI/CD |
+| LLM05 | Supply Chain Vulnerabilities | Mitigado no CI: `bandit` (código) e `pip-audit` (dependências) reprovam o build. Dependências diretas com versão mínima e teto no `pyproject.toml`. Risco aceito, sem correção publicada: `chromadb` PYSEC-2026-311/-3813/-3814/-3815 (servidor Chroma; aqui roda via docker só em localhost, sem `trust_remote_code` e sem RBAC multi-tenant) e `diskcache` PYSEC-2026-2447 (pickle no diretório de cache; exige acesso de escrita a ele). Lista mantida no `Makefile` (`AUDIT_IGNORE`) |
 | LLM08 | Excessive Agency | Agente não tem capacidade de escrita — todas as tools são read-only em relação a dados de produção |
 | LLM10 | Model Theft | Modelo treinado em dados sintéticos sem valor comercial direto — baixo incentivo para extração sistemática |
 
@@ -159,3 +168,4 @@ As seguintes ameaças do OWASP Top 10 LLM foram avaliadas e consideradas fora do
 - `docs/RED_TEAM_REPORT.md` — cenários de teste adversarial executados
 - `docs/SYSTEM_CARD.md` — Seção 7 (Segurança e Guardrails)
 - `src/guardrails/` — implementação dos guardrails
+- `tests/test_guardrails.py` — testes automatizados das mitigações

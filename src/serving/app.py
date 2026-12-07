@@ -14,7 +14,10 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from langchain_core.callbacks import BaseCallbackHandler
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
+
+from src.guardrails import InputGuardrail, OutputGuardrail
+from src.guardrails.tool_schemas import TransactionIdInput
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
@@ -34,6 +37,8 @@ app.add_middleware(
 )
 
 _agent = None
+input_guardrail = InputGuardrail()
+output_guardrail = OutputGuardrail()
 
 
 def get_agent():
@@ -123,15 +128,21 @@ def chat(request: ChatRequest):
     durante a execução — usado pelo ragas_eval.py para avaliação
     correta de faithfulness.
     """
+    # OWASP LLM01/LLM06 — bloqueia injection, extração e context stuffing
+    # antes de o agente ser acionado.
+    guard = input_guardrail.check(request.message)
+    if not guard.allowed:
+        raise HTTPException(status_code=400, detail=guard.message)
+
     try:
-        logger.info("Chat request: %s", request.message[:100])
+        logger.info("Chat request recebida | chars=%d", len(guard.sanitized))
         agent = get_agent()
 
         # Callback coleta outputs das tools durante a execução
         collector = ContextCollectorCallback()
 
         result = agent.invoke(
-            {"input": request.message},
+            {"input": guard.sanitized},
             config={"callbacks": [collector]},
         )
 
@@ -141,14 +152,18 @@ def chat(request: ChatRequest):
             len(result["output"]),
         )
 
+        # OWASP LLM02/LLM06/LLM09 — PII e internals removidos, score checado,
+        # disclaimer anexado. Os contexts passam pela mesma redação de PII.
+        checked = output_guardrail.check(result["output"])
+
         return ChatResponse(
-            response=result["output"],
-            contexts=collector.contexts,
+            response=checked.text,
+            contexts=[output_guardrail.redact(c).text for c in collector.contexts],
             timestamp=datetime.now().isoformat(),
         )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — detalhe só no log; cliente recebe mensagem genérica
         logger.error("Erro no chat: %s", e)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Erro interno ao processar a requisição.")
 
 
 @app.post("/predict", response_model=PredictResponse, tags=["Modelo"])
@@ -160,6 +175,11 @@ def predict(request: PredictRequest):
     import json
     import subprocess
     import sys
+
+    try:
+        transaction_id = TransactionIdInput(transaction_id=request.transaction_id).transaction_id
+    except ValidationError:
+        raise HTTPException(status_code=422, detail="transaction_id inválido: use o formato TXN_ seguido de 6 dígitos.")
 
     FEATURE_COLS = [
         "amount", "distance_from_home", "velocity_1h", "velocity_24h",
@@ -174,7 +194,7 @@ import joblib, pandas as pd, json, sys
 model = joblib.load('models/champion_v3.joblib')
 FEATURE_COLS = {FEATURE_COLS}
 df = pd.read_csv('data/processed/features.csv')
-row = df[df['transaction_id'] == '{request.transaction_id}']
+row = df[df['transaction_id'] == sys.argv[1]]
 if row.empty:
     print(json.dumps({{"error": "not_found"}}))
     sys.exit(0)
@@ -185,15 +205,18 @@ print(json.dumps({{"score": round(score, 4)}}))
 
     try:
         result = subprocess.run(
-            [sys.executable, "-c", script],
-            capture_output=True, text=True, timeout=60
+            [sys.executable, "-c", script, transaction_id],
+            capture_output=True, text=True, timeout=60, check=False,
         )
+        if result.returncode != 0:
+            logger.error("predict subprocess falhou: %s", result.stderr[:500])
+            raise HTTPException(status_code=500, detail="Erro interno ao calcular a predição.")
         data = json.loads(result.stdout.strip())
 
         if "error" in data:
             raise HTTPException(
                 status_code=404,
-                detail=f"Transação {request.transaction_id} não encontrada."
+                detail=f"Transação {transaction_id} não encontrada."
             )
 
         score = data["score"]
@@ -205,7 +228,7 @@ print(json.dumps({{"score": round(score, 4)}}))
         )
 
         return PredictResponse(
-            transaction_id=request.transaction_id,
+            transaction_id=transaction_id,
             fraud_score=score,
             prediction=prediction,
             action=action,
@@ -214,8 +237,9 @@ print(json.dumps({{"score": round(score, 4)}}))
 
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception as e:  # noqa: BLE001 — detalhe só no log; cliente recebe mensagem genérica
+        logger.error("Erro no predict: %s", e)
+        raise HTTPException(status_code=500, detail="Erro interno ao calcular a predição.")
 
 
 @app.get("/models", tags=["Modelo"])

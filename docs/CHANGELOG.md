@@ -5,6 +5,79 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.3.0] — Dezembro/2026 — Pipeline reproduzível de dados e modelo
+
+### Adicionado
+- `dvc.yaml` com os estágios `generate` → `features` → `train` e `dvc.lock` com os hashes de cada etapa
+- `make pipeline` (gera dados e modelo, sem MLflow) e `make repro-check` (refaz tudo do zero e falha se algum hash ou métrica divergir); o CI roda `repro-check` antes dos testes, então os testes de ponta a ponta com o modelo real também rodam no CI
+- `metrics/champion.json` versionado no Git (métricas do champion, visíveis em `dvc metrics show`)
+- `train.py`: receita de treino extraída para `fit_champion`, usada pelo MLflow (`make train`) e pelo export do `.joblib` (`--export`)
+
+### Verificado
+- Origem do `models/champion_v3.joblib`: é o modelo do run `fe09a6fc…` (`fraud-detector-champion` v3). O pipeline reproduz os três artefatos byte a byte: `transactions.csv`, `features.csv` e o `.joblib`
+
+### Removido
+- `data/raw/transactions.csv.dvc` e `data/processed/features.csv.dvc`: apontavam para versões antigas dos dados (o `features.csv` de 10 colunas, sem `transaction_id`) e não havia DVC remote configurado
+- Dependência `sdv`: não era usada; o gerador usa numpy
+
+### Corrigido
+- Documentação dizia que os dados eram gerados com SDV, que o hash DVC estava registrado no run do MLflow e que havia DVC remote; nada disso existia
+- MODEL_CARD: nome do experimento (`datathon-fraude`), caminho do `.joblib` e artefatos realmente registrados no run
+- CI: `pip-audit` falhava por `filelock` e `setuptools` antigos vindos do índice do PyTorch e do runner; torch passa a ser instalado com `--no-deps` e pip/setuptools são atualizados. Actions atualizadas para versões em Node 24
+
+---
+
+## [1.2.0] — Dezembro/2026 — CI, testes e dependências
+
+### CI
+- Todas as etapas passam a reprovar o build: antes, cada comando terminava em `|| true` e o CI nunca falhava
+- Extra `[dev]` criado no `pyproject.toml` (pytest, pytest-cov, httpx, ruff, mypy, bandit, pip-audit): o CI instalava `.[dev]`, que não existia
+- `pip-audit` adicionado; vulnerabilidades sem correção publicada ficam numa lista de risco aceito no `Makefile`, com justificativa no `OWASP_MAPPING` (LLM05)
+- Cobertura mínima alinhada em 80% no CI e no `make test` (antes: 10% no CI e 60% no Makefile)
+- CI chama os alvos do Makefile (`lint`, `security`, `audit`, `test`) e instala o torch CPU-only
+
+### Testes
+- Cobertura de 36% para 88% (141 testes); 87% no ambiente do CI, que não tem o modelo nem o `features.csv`
+- Novos testes para gerador sintético, drift (PSI e Evidently), treino, SHAP, registry, RAG, tools e montagem do agente, sem rede: MLflow em SQLite temporário e Chroma, embedder e Gemini substituídos por dublês
+- `tests/conftest.py` fixa `OMP_NUM_THREADS=1`: no macOS, torch e xgboost carregam runtimes OpenMP diferentes e o fit do XGBoost terminava em segfault
+
+### Dependências
+- LangChain migrado para 1.x (`AgentExecutor` via `langchain-classic`), eliminando vulnerabilidades de path traversal e SSRF da linha 0.3
+- MLflow ≥ 3.18 (corrige path traversal no FileStore e webhooks sem autenticação); `log_model` adaptado às novas regras de serialização (skops para sklearn, pt2 para PyTorch). Conferido que modelos salvos com o MLflow 3.11 continuam carregando
+- `pandas<3` (o Evidently 0.7 não funciona com pandas 3), `ragas>=0.4.4` (sem o mínimo, o pip resolvia uma combinação que não importava) e `langfuse>=3`
+
+### Corrigido
+- O agente não carregava numa instalação limpa: `react_agent.py` importava `langchain_groq`, que não estava nas dependências
+- AUC calculada sobre a probabilidade em `train.py` e `baseline_mlp.py`; antes era calculada sobre a predição 0/1. AUC do champion v3 recalculada: 1.0000 (antes documentada como 0.9997)
+- `baseline_mlp.py` quebrava com o `features.csv` atual por passar `transaction_id`/`customer_id` ao `StandardScaler`
+- Caracteres invisíveis e bidirecionais escritos literalmente no código do guardrail (alerta de severidade alta do bandit) trocados por escapes `\u`
+- `except: pass` no RAG trocado por `NotFoundError`; `/predict` confere o código de saída do subprocess antes de ler o resultado
+
+---
+
+## [1.1.0] — Dezembro/2026 — Guardrails de segurança
+
+A entrada 1.0.0 listava `InputGuardrail`, `OutputGuardrail` com Presidio e validação Pydantic nas tools como implementados, mas esse código não existia no repositório. Esta versão implementa os guardrails e corrige a documentação para descrever só o que o código faz.
+
+### Adicionado
+- `src/guardrails/input_guardrail.py`: limite de 4096 caracteres, remoção de caracteres invisíveis, detecção de context stuffing por repetição e padrões regex de prompt injection e de extração (system prompt, credenciais) sobre texto normalizado
+- `src/guardrails/output_guardrail.py`: Presidio (`PatternRecognizer`) para CPF, CNPJ, e-mail, telefone, conta e agência, com fallback em regex; máscara de chaves, URIs do MLflow e caminhos internos; aviso para score fora de [0, 1]; disclaimer em toda resposta
+- `src/guardrails/tool_schemas.py`: schemas Pydantic das tools (`TXN_` + 6 dígitos, allowlist de modelos, query de até 500 caracteres, campos extras descartados)
+- `tests/test_guardrails.py`: 69 testes, incluindo os cenários RT-01 a RT-05, variações de ataque, falsos positivos e integração com a API
+- Bloco de regras de segurança no prompt do agente (`src/agent/react_agent.py`)
+
+### Corrigido
+- Injeção de código: o `transaction_id` era interpolado no script Python executado por `subprocess` em `explain_prediction_tool` e em `/predict`; agora é validado e passado por `sys.argv`
+- `/chat` aplica os guardrails de entrada (HTTP 400) e de saída (resposta e `contexts`); `/predict` valida o ID (HTTP 422); exceções internas não são mais devolvidas ao cliente
+- Dependências do LangChain fixadas na linha 0.3 em `pyproject.toml`: sem teto, o pip instalava a 1.x, incompatível com o código
+
+### Documentação
+- `docs/OWASP_MAPPING.md` v1.1: mitigações descritas conforme o código; limitações de LLM05 e LLM07 declaradas
+- `docs/RED_TEAM_REPORT.md` v1.1: ambiente com Gemini 2.5 Flash, comportamento esperado e teste automatizado de cada cenário; execução contra o `/chat` real pendente
+- `docs/SYSTEM_CARD.md`: seção 7 reescrita conforme a implementação, menções ao Groq como LLM atual substituídas pelo Gemini, cobertura de testes atualizada (36%, 77 testes)
+
+---
+
 ## [1.0.0] — Abril/2026 — Entrega Datathon Fase 05
 
 ### Etapa 4 — Segurança, Governança e Conformidade

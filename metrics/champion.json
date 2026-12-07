@@ -1,0 +1,9 @@
+{
+  "auc": 1.0,
+  "precision": 0.9756,
+  "recall": 1.0,
+  "f1": 0.9877,
+  "n_features": 17,
+  "n_samples_train": 8000,
+  "n_samples_test": 2000
+}

@@ -1,7 +1,9 @@
 """Testes de feature engineering."""
+import sys
+
 import pandas as pd
 import pytest
-import sys
+
 sys.path.insert(0, ".")
 
 from src.features.feature_engineering import compute_features

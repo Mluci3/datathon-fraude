@@ -1,4 +1,12 @@
-.PHONY: install data train serve test lint
+.PHONY: install data pipeline repro-check train serve test lint security audit check
+
+# Vulnerabilidades sem correção publicada em nenhuma versão (risco aceito).
+# Justificativa de cada uma em docs/OWASP_MAPPING.md (LLM05). Revisar a cada atualização.
+#   chromadb  PYSEC-2026-311 / -3813 / -3814 / -3815: falhas no servidor Chroma (trust_remote_code,
+#             RBAC multi-tenant). O servidor roda via docker só em localhost, sem autenticação
+#             multi-tenant e sem trust_remote_code.
+#   diskcache PYSEC-2026-2447: pickle no diretório de cache; exige acesso de escrita a ele.
+AUDIT_IGNORE = PYSEC-2026-311 PYSEC-2026-3813 PYSEC-2026-3814 PYSEC-2026-3815 PYSEC-2026-2447
 
 install:
 	pip install -e ".[dev]"
@@ -6,6 +14,16 @@ install:
 data:
 	python src/data/synthetic_generator.py
 
+# Gera dados, features e o champion (models/champion_v3.joblib) sem MLflow. Só refaz o que mudou.
+pipeline:
+	dvc repro
+
+# Refaz o pipeline do zero e falha se algum hash ou métrica divergir do que está versionado.
+repro-check:
+	dvc repro --force
+	git diff --exit-code -- dvc.lock metrics/
+
+# Treina e registra o run no MLflow (precisa do servidor em MLFLOW_TRACKING_URI).
 train:
 	python src/models/train.py
 
@@ -13,8 +31,16 @@ serve:
 	uvicorn src.serving.app:app --reload --port 8000
 
 test:
-	pytest tests/ --cov=src --cov-report=term-missing --cov-fail-under=60
+	pytest tests/ --cov=src --cov-report=term-missing --cov-report=xml --cov-fail-under=80
 
 lint:
 	ruff check src/ tests/
-	mypy src/ --ignore-missing-imports
+	mypy src/
+
+security:
+	bandit -c pyproject.toml -r src/ -ll
+
+audit:
+	pip-audit --skip-editable $(addprefix --ignore-vuln ,$(AUDIT_IGNORE))
+
+check: lint security audit test
