@@ -1,0 +1,4 @@
+# Relatórios gerados por ferramentas (Evidently e o script de EDA): ficam fora da
+# contagem de linguagens do GitHub e aparecem recolhidos nos diffs.
+evaluation/drift_report_*.html linguist-generated=true
+notebooks/eda_report.html linguist-generated=true
