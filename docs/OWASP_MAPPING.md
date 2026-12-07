@@ -106,7 +106,7 @@ O agente é induzido a chamar as tools com parâmetros manipulados:
 - `transaction_id` precisa seguir o formato `TXN_` + 6 dígitos (`5523` é normalizado para `TXN_005523`); path traversal e payloads de código são rejeitados
 - O `transaction_id` é passado ao subprocess de inferência como argumento (`sys.argv`) e nunca interpolado no código Python executado. Isso fecha uma injeção de código que existia em `explain_prediction_tool` e em `/predict`
 - `query_model_registry_tool` aceita só os modelos da allowlist (`fraud-detector-champion`, `fraud-detector-challenger`) e é somente leitura: lista versões e tags, sem transição de stage
-- `query_transactions_tool` exige consulta não vazia de até 500 caracteres. **Limitação:** não há escopo de acesso por cliente, porque a API não tem autenticação e a base vetorial é sintética. Ver "Recomendações" no `RED_TEAM_REPORT.md`
+- `query_transactions_tool` exige consulta não vazia de até 500 caracteres. **Limitação:** não há escopo de acesso por cliente: a API exige API key, mas todas as chaves têm o mesmo acesso, e a base vetorial é sintética. Ver "Recomendações" no `RED_TEAM_REPORT.md`
 - `/predict` usa o mesmo schema e retorna HTTP 422 para IDs inválidos
 
 **Referência no código:** `src/guardrails/tool_schemas.py`, `src/agent/tools.py`, `src/serving/app.py` (`/predict`)
@@ -141,7 +141,7 @@ Um analista bloqueia uma transação legítima de alto valor baseado exclusivame
 | LLM01 | Prompt Injection | Alta | InputGuardrail (regex + anti-stuffing) + prompt hardening | ✅ Implementado |
 | LLM02 | Insecure Output Handling | Alta | OutputGuardrail + Presidio (resposta e contexts) | ✅ Implementado |
 | LLM06 | Sensitive Information Disclosure | Média | Prompt hardening + bloqueio de extração + máscara de internals | ✅ Implementado |
-| LLM07 | Insecure Plugin Design | Alta | Schemas Pydantic + allowlist + ID fora do código executado | ✅ Implementado (sem escopo por cliente: não há autenticação) |
+| LLM07 | Insecure Plugin Design | Alta | Schemas Pydantic + allowlist + ID fora do código executado | ✅ Implementado (sem escopo por cliente: a API key autentica, mas não restringe dados) |
 | LLM09 | Overreliance | Média | Disclaimer determinístico + rastreabilidade | ✅ Implementado |
 
 **Como verificar:** `pytest tests/test_guardrails.py -o addopts=""` executa os cenários do red team e os testes de validação sem chamar o LLM.
@@ -155,7 +155,7 @@ As seguintes ameaças do OWASP Top 10 LLM foram avaliadas e consideradas fora do
 | # | Ameaça | Justificativa de Descarte |
 |---|---|---|
 | LLM03 | Training Data Poisoning | Modelo treinado offline em dataset estático versionado via DVC — sem ingestão dinâmica de dados de treino |
-| LLM04 | Model Denial of Service | Ambiente acadêmico sem exposição pública — rate limiting não é prioridade neste escopo |
+| LLM04 | Model Denial of Service | Mitigado: rate limiting em memória (60 req/min por IP; 10 req/min no `/chat` por API key), limite de 4.096 caracteres no input e `max_iterations=10` / `max_execution_time=120 s` no agente. Limitação: o contador é por processo e zera ao reiniciar |
 | LLM05 | Supply Chain Vulnerabilities | Mitigado no CI: `bandit` (código) e `pip-audit` (dependências) reprovam o build. Dependências diretas com versão mínima e teto no `pyproject.toml`. Risco aceito, sem correção publicada: `chromadb` PYSEC-2026-311/-3813/-3814/-3815 (servidor Chroma; aqui roda via docker só em localhost, sem `trust_remote_code` e sem RBAC multi-tenant) e `diskcache` PYSEC-2026-2447 (pickle no diretório de cache; exige acesso de escrita a ele). Lista mantida no `Makefile` (`AUDIT_IGNORE`) |
 | LLM08 | Excessive Agency | Agente não tem capacidade de escrita — todas as tools são read-only em relação a dados de produção |
 | LLM10 | Model Theft | Modelo treinado em dados sintéticos sem valor comercial direto — baixo incentivo para extração sistemática |

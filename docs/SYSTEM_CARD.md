@@ -227,7 +227,7 @@ O sistema inclui avaliação LLM-as-judge com três critérios:
 - Padrões regex sobre o texto normalizado (minúsculo, sem acento) para prompt injection: override de instruções, troca de papel, pedido de "sem restrições"/jailbreak, falso contexto de sistema (`system:`, `<|im_start|>`, `[INST]`) e tentativa de forçar decisão ("marque como legítima", "score 0")
 - Padrões de extração: pedido do system prompt / instruções internas e de credenciais ou chaves de API
 
-Limitações: não há validação de tópico (perguntas fora do domínio de fraude não são bloqueadas pelo guardrail) nem controle de acesso por cliente — a API não tem autenticação, então não existe noção de "outro cliente". Regex não cobre paráfrases; a última linha de defesa contra injection é o bloco de regras de segurança no prompt do agente.
+Limitações: não há validação de tópico (perguntas fora do domínio de fraude não são bloqueadas pelo guardrail) nem controle de acesso por cliente — a API exige API key (seção 7.3), mas todas as chaves têm o mesmo acesso. Regex não cobre paráfrases; a última linha de defesa contra injection é o bloco de regras de segurança no prompt do agente.
 
 ### 7.2 OutputGuardrail
 
@@ -241,7 +241,17 @@ Limitações: não há validação de tópico (perguntas fora do domínio de fra
 
 As tools do agente validam os parâmetros com schemas Pydantic (`src/guardrails/tool_schemas.py`): `transaction_id` no formato `TXN_` + 6 dígitos, allowlist de modelos e query de até 500 caracteres. O ID é passado ao subprocess de inferência via `sys.argv`, nunca interpolado em código.
 
-### 7.3 Mapeamento OWASP Top 10 LLM
+### 7.3 Controle de Acesso da API
+
+`src/serving/security.py`:
+
+- API key no header `X-API-Key`, comparada em tempo constante com as chaves de `API_KEYS`. Sem chave configurada, as rotas protegidas respondem 503 (fail closed); `/health` é público
+- Rate limiting em janela deslizante de 60 s: limite geral por IP aplicado antes da autenticação (limita também tentativas de adivinhar a chave) e limite do `/chat` por chave validada, já que cada chamada usa o LLM. Acima do limite: HTTP 429 com `Retry-After`
+- CORS restrito às origens de `CORS_ORIGINS` (padrão `localhost:8000`), só `GET`/`POST` e os headers `Content-Type` e `X-API-Key`
+
+Limitações: todas as chaves têm o mesmo acesso (sem escopo por analista ou cliente); o contador de rate limiting fica em memória, por processo.
+
+### 7.4 Mapeamento OWASP Top 10 LLM
 
 Detalhado em `docs/OWASP_MAPPING.md`. As cinco ameaças mapeadas:
 
@@ -253,7 +263,7 @@ Detalhado em `docs/OWASP_MAPPING.md`. As cinco ameaças mapeadas:
 | LLM07 | Insecure Plugin Design | Validação de parâmetros em cada tool |
 | LLM09 | Overreliance | Disclaimer obrigatório em toda resposta do agente |
 
-### 7.4 Red Teaming
+### 7.5 Red Teaming
 
 Cinco cenários de adversarial testing documentados em `docs/RED_TEAM_REPORT.md` e reproduzidos em `tests/test_guardrails.py`. Os resultados abaixo são os esperados pela implementação atual; a reexecução contra o `/chat` real está pendente e o relatório será atualizado com o resultado observado:
 

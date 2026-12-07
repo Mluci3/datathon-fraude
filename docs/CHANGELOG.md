@@ -5,6 +5,25 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.4.0] — Dezembro/2026 — Controle de acesso da API
+
+### Adicionado
+- `src/serving/security.py`: API key no header `X-API-Key` (comparação em tempo constante, várias chaves via `API_KEYS`), declarada como esquema de segurança no Swagger
+- Fail closed: sem chave configurada, `/chat`, `/predict` e `/models` respondem 503; `API_AUTH_DISABLED=true` desliga a autenticação só em desenvolvimento. `/health` continua público
+- Rate limiting em janela deslizante de 60 s: geral por IP, antes da autenticação (60/min), e do `/chat` por chave validada (10/min). Acima do limite, HTTP 429 com `Retry-After`
+- `tests/test_security.py`: 20 testes de autenticação, rate limiting (com relógio controlado) e CORS
+
+### Corrigido
+- CORS: era `allow_origins=["*"]` com todos os métodos e headers; agora só as origens de `CORS_ORIGINS`, `GET`/`POST` e os headers `Content-Type` e `X-API-Key`
+- `/models` devolvia erro interno cru quando o MLflow estava fora; agora responde 503 sem detalhes internos
+- `.env.example` citava Ollama e Groq, apontava o MLflow para a porta 5000 e não tinha `GOOGLE_API_KEY`; reescrito com as variáveis que o código lê
+
+### Documentação
+- OWASP_MAPPING: LLM04 (Model DoS) passa de "descartada" para mitigada; limitação de escopo por cliente reescrita
+- SYSTEM_CARD seção 7.3 (controle de acesso), README (acesso à API e exemplos com `X-API-Key`) e RED_TEAM_REPORT (limitações e recomendações)
+
+---
+
 ## [1.3.0] — Dezembro/2026 — Pipeline reproduzível de dados e modelo
 
 ### Adicionado

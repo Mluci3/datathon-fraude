@@ -236,19 +236,32 @@ PYTHONPATH=src uvicorn src.serving.app:app --port 8000
 Verifica: `curl http://localhost:8000/health`  
 Swagger: [http://localhost:8000/docs](http://localhost:8000/docs)
 
+### Acesso à API
+
+`/health` é público. `/chat`, `/predict` e `/models` exigem o header `X-API-Key` com uma das chaves de `API_KEYS` no `.env`. Sem nenhuma chave configurada, a API responde 503 nessas rotas (fail closed); para desenvolvimento local é possível desligar a autenticação com `API_AUTH_DISABLED=true`.
+
+| Controle | Padrão | Variável |
+|---|---|---|
+| Limite geral por IP (antes da autenticação) | 60 req/min | `RATE_LIMIT_PER_MINUTE` |
+| Limite do `/chat` por chave (chama o LLM) | 10 req/min | `CHAT_RATE_LIMIT_PER_MINUTE` |
+| Origens CORS | `localhost:8000` | `CORS_ORIGINS` |
+
+Acima do limite a API responde 429 com `Retry-After`. O contador fica em memória, por processo: com vários workers cada um conta separado.
+
 ---
 
 ## Como Usar o Agente
 
 ### Via Swagger UI
 
-Acesse [http://localhost:8000/docs](http://localhost:8000/docs) e use o endpoint `POST /chat`.
+Acesse [http://localhost:8000/docs](http://localhost:8000/docs), informe a chave em **Authorize** (ou no header `X-API-Key`) e use o endpoint `POST /chat`.
 
 ### Via curl
 
 ```bash
 curl -X POST http://localhost:8000/chat \
   -H "Content-Type: application/json" \
+  -H "X-API-Key: $API_KEY" \
   -d '{"message": "Analise a transação TXN_009930 e me diga se é fraude."}'
 ```
 
@@ -257,6 +270,7 @@ curl -X POST http://localhost:8000/chat \
 ```bash
 curl -X POST http://localhost:8000/predict \
   -H "Content-Type: application/json" \
+  -H "X-API-Key: $API_KEY" \
   -d '{"transaction_id": "TXN_009930"}'
 ```
 
