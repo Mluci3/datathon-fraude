@@ -9,6 +9,23 @@
 
 ---
 
+## Errata (dezembro de 2026)
+
+Este documento é o registro formal das decisões até abril de 2026 e é mantido como foi escrito. Uma revisão contra o código, feita em dezembro de 2026, encontrou as divergências abaixo entre o texto e a implementação. O estado atual de cada ponto está no `SYSTEM_CARD.md`, no `MODEL_CARD.md` e no `CHANGELOG.md`.
+
+| Seção | O documento diz | O que o código faz |
+|---|---|---|
+| 4.1 | Dados sintéticos gerados com SDV | Gerador próprio com numpy (`src/data/synthetic_generator.py`); o SDV não era usado e foi removido das dependências |
+| 4.2 | Agente permite "monitorar drift via linguagem natural" | Não há tool de drift (descartada na seção 4.5); o drift roda como script (`src/monitoring/drift.py`) |
+| 4.4 | Champion v3 com AUC 0.9997 | AUC calculada sobre a predição 0/1; sobre a probabilidade, 1.0000 |
+| 4.4 | Retraining descartado "registrado como limitação no SYSTEM_CARD" | O SYSTEM_CARD não menciona retraining |
+| 4.6 | Gemini "sem limite diário de tokens" e com quantização interna | A API do Gemini tem cotas (maiores que as do Groq); o Google não publica detalhes de quantização do modelo |
+| 4.7 | Langfuse com "scores de qualidade"; métricas HTTP em "logs estruturados" | O Langfuse recebe só os traces do agente (opcional); os logs da API são texto simples do uvicorn |
+| 4.8 | `InputGuardrail` com validação de tópico; Presidio, OWASP e red team implementados em abril | Não há validação de tópico. Os guardrails (`src/guardrails/`) só foram implementados em dezembro de 2026, e o red team foi executado contra o `/chat` real em 06/12/2026 (`RED_TEAM_REPORT.md`, histórico) |
+| 4.10 | Knowledge base com 10 documentos | 11 documentos (`data/knowledge_base/knowledge_base.json`) |
+
+---
+
 ## 1. Contexto e Descrição do Desafio
 
 O Tech Challenge da Fase 05 do programa MLET (Machine Learning Engineering) da FIAP/PosTech é denominado **Datathon** e consiste em uma competição técnica baseada em um problema real fornecido por uma empresa convidada do setor financeiro. O desafio é classificado como **Projeto Integrador**, devendo demonstrar competências acumuladas ao longo das cinco fases do programa.

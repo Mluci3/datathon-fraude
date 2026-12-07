@@ -25,6 +25,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 - MLflow recusava com 403 as chamadas vindas de outro container (`Invalid Host header`, proteção contra DNS rebinding do MLflow 3.x): o `/models` e a tool do registry falhavam na API em container. O servidor agora aceita explicitamente `localhost` e `127.0.0.1` (portas 5001 e 5000) e `mlflow:5000`; outros headers Host continuam recusados
 
+- Revisão de todos os documentos de `docs/` contra o código, os dados e o MLflow:
+  - SYSTEM_CARD: removidas afirmações sem implementação (Prometheus/Grafana, "histórico de alertas", `.pre-commit-config.yaml`, `notebooks/02_feature_engineering.ipynb`, embeddings `all-MiniLM-L6-v2`, SHAP no subprocess, caminho `src/explainability/`); stack atualizada para LangChain 1.x; diagrama antigo substituído por descrição e link para o README; tabela de red team duplicada e seções 6.x com numeração repetida corrigidas; critérios reais do LLM-as-Judge (precisão técnica, explicabilidade, conformidade LGPD) com a limitação do critério de LGPD; diagnóstico por pergunta da Run 3 do RAGAS; CI com `repro-check` e o job da imagem
+  - MODEL_CARD: tabela de runs conferida com o MLflow (Run IDs do `mlp-challenger` e do `mlp-challenger-v2` estavam errados; a linha "v2 enriched, AUC 0.9997" não correspondia a nenhum run); features descritas como são geradas (sorteadas pelo gerador, não calculadas por haversine ou janela deslizante); Recall 1.0 atribuído à separabilidade e ao `scale_pos_weight`, sem ajuste de threshold; fairness com a ressalva de que foi calculada no dataset inteiro e a versão só no teste; carregamento pelo Model Registry com `models:/fraud-detector-champion/3` (as versões não têm stage); autora preenchida
+  - LGPD_PLAN: direitos dos titulares e explicabilidade descritos como implementados (sem canal para o titular, eliminação não automatizada, importância global); placeholders da autora e da encarregada preenchidos
+  - RED_TEAM_REPORT, OWASP_MAPPING e BENCHMARK: versão do LangChain, API key, cenário de PII e cotas do Gemini
+  - DATATHON_GAPS_E_DECISOES_v3: mantido como registro de abril, com uma seção de errata no topo
+  - As entradas antigas deste CHANGELOG ficam como histórico; a tabela de runs da versão 1.0.0 tem os mesmos Run IDs errados, corrigidos no MODEL_CARD
+
 ### Removido
 - `src/security/`: pacote vazio, que o README apontava como local dos guardrails (que ficam em `src/guardrails/`)
 

@@ -1,16 +1,16 @@
 # Model Card — fraud-detector-champion
 
 **Versão do modelo:** v3  
-**Data:** Abril de 2026  
-**Autora:** [Nome do Aluno] — Turma 6MLET, FIAP/PosTech  
+**Data:** Abril de 2026, revisado em dezembro de 2026  
+**Autora:** Maria L F de Araujo — Turma 6MLET, FIAP/PosTech  
 **Repositório:** github.com/Mluci3/datathon-fraude  
-**Registro:** MLflow Model Registry — `fraud-detector-champion` stage: Production
+**Registro:** MLflow Model Registry — `fraud-detector-champion` versão 3, com a tag `stage=production` (o projeto usa tags; as versões não têm stage do MLflow)
 
 ---
 
 ## 1. Descrição do Modelo
 
-O **fraud-detector-champion** é um modelo de classificação binária treinado para detecção de transações financeiras fraudulentas. Utiliza o algoritmo **XGBoost (Gradient Boosted Trees)** e é o modelo campeão da plataforma `datathon-fraude`, promovido ao stage `Production` no MLflow Model Registry após superar os modelos challenger (incluindo MLP PyTorch baseline) em todas as métricas de avaliação.
+O **fraud-detector-champion** é um modelo de classificação binária treinado para detecção de transações financeiras fraudulentas. Utiliza o algoritmo **XGBoost (Gradient Boosted Trees)** e é o modelo campeão da plataforma `datathon-fraude`, marcado como produção (tag `stage=production`) no MLflow Model Registry após superar o challenger MLP PyTorch em AUC, precision e F1, com o mesmo recall.
 
 ### 1.1 Objetivo
 
@@ -47,7 +47,7 @@ Dado o vetor de features de uma transação financeira, o modelo retorna:
 
 ### 2.1 Características do Dataset
 
-O dataset `enriched-v2` é uma versão enriquecida com features de engenharia derivadas do dataset base. As principais transformações aplicadas estão documentadas em `notebooks/02_feature_engineering.ipynb`.
+O dataset `enriched-v2` é a versão enriquecida do dataset base, com features de dispositivo, risco de IP e velocidade. 10.000 transações, 2% de fraude (200), seed 42. A geração está em `src/data/synthetic_generator.py` e as features derivadas em `src/features/feature_engineering.py` (seção 3.2).
 
 ---
 
@@ -66,12 +66,17 @@ O dataset `enriched-v2` é uma versão enriquecida com features de engenharia de
 
 ### 3.2 Engenharia de Features
 
-As features foram derivadas de dados brutos de transações. As transformações incluem:
+As features comportamentais — incluindo as quatro mais importantes (`time_since_last_txn_min`, `ip_risk_score`, `velocity_24h`, `distance_from_home`) — **não são calculadas**: o gerador sintético as sorteia diretamente, com distribuições diferentes para fraude e legítima (por exemplo, `time_since_last_txn_min` ~ normal com média de 480 min nas legítimas e 15 min nas fraudes). Por isso as classes ficam tão separáveis.
 
-- Cálculo de `time_since_last_txn_min` a partir do timestamp da transação e do histórico do cliente
-- `ip_risk_score` derivado de lookup em base de IPs de risco conhecidos (sintética)
-- `velocity_24h` calculado como contagem de transações em janela deslizante de 24h
-- `distance_from_home` calculado via haversine entre coordenadas da transação e endereço cadastrado
+`src/features/feature_engineering.py` valida o schema de entrada com Pandera e calcula as features derivadas:
+
+- `amount_ratio` = `amount` / `avg_amount_30d`
+- `is_night` = hora entre 22h e 6h
+- `high_velocity` = `velocity_1h` > 3
+- `is_online`, `is_credit` e `merchant_category_encoded` = codificação de canal, tipo de cartão e categoria
+- `is_urgent` = dispositivo novo e menos de 30 min desde a última transação
+
+Com dados reais, `time_since_last_txn_min`, `velocity_24h` e `distance_from_home` precisariam ser calculadas a partir do histórico do cliente, e `ip_risk_score` viria de uma base de reputação de IPs.
 
 ---
 
@@ -90,22 +95,25 @@ As features foram derivadas de dados brutos de transações. As transformações
 
 ### 4.2 Decisão sobre o Threshold
 
-O threshold padrão de classificação é **0.5**. A escolha de otimizar para Recall 1.0 (em vez de maximizar F1 ou Precision) é uma decisão de negócio explícita: no contexto de prevenção a fraudes, o custo de um **falso negativo** (fraude não detectada = prejuízo financeiro real) é significativamente maior que o custo de um **falso positivo** (transação legítima bloqueada = atrito com o cliente, reversível).
+O threshold de classificação é o padrão de **0.5**, sem ajuste. O treino favorece o recall dando peso à classe minoritária (`scale_pos_weight=49`, a razão entre as classes); o Recall 1.0 em si vem principalmente da separabilidade dos dados sintéticos. A preferência por recall em vez de precision é uma decisão de negócio: no contexto de prevenção a fraudes, o custo de um **falso negativo** (fraude não detectada = prejuízo financeiro real) é significativamente maior que o custo de um **falso positivo** (transação legítima bloqueada = atrito com o cliente, reversível).
 
 Esta decisão está registrada no [`DATATHON_GAPS_E_DECISOES_v3.md`](DATATHON_GAPS_E_DECISOES_v3.md) como escolha de critério de negócio sob gap do enunciado.
 
 ### 4.3 Comparação com Baseline
 
-| Modelo | AUC-ROC | Precision | Recall | F1 | Run ID | Status |
-|---|---|---|---|---|---|---|
-| mlp-challenger | 0.5000 | 0.0000 | 0.0000 | 0.0000 | 9723e431e03e48c0bcdf48541ebb70b0 | Descartado |
-| mlp-challenger-v2 | 0.9903 | 0.5128 | 1.0000 | 0.6780 | — | Challenger |
-| xgboost-champion | 0.9870 | 0.9512 | 0.9750 | 0.9630 | 9723e431e03e48c0bcdf48541ebb70b0 | Superado |
-| xgboost-champion-v2 (dataset base) | 0.9622 | 0.9737 | 0.9250 | 0.9487 | 8ba5fa1325e8437c8d2e9ad59a5b17e7 | Superado |
-| xgboost-champion-v2 (enriched) | 0.9997 | 0.9756 | 1.0000 | 0.9877 | 8ba5fa1325e8437c8d2e9ad59a5b17e7 | Superado |
-| **xgboost-champion-v3 (enriched-v2)** | **1.0000** | **0.9756** | **1.0000** | **0.9877** | **fe09a6fca4ef499f86ba57cda879d8fe** | **Production** |
+Runs do experimento `datathon-fraude` no MLflow:
 
-> Exceto o champion v3, os valores de AUC-ROC desta tabela foram registrados no MLflow pelos scripts de treino da época, que calculavam a AUC sobre a predição binária (0/1) — por isso o `mlp-challenger` aparece com exatamente 0.5000. Os scripts foram corrigidos para usar a probabilidade; só o champion v3 foi reavaliado (seção 4.1). No MLflow, a métrica `auc` do run do v3 mantém o valor original (0.9997) como histórico; a tag `auc` da versão 3 no Model Registry foi atualizada para 1.0000, com a tag `auc_nota` explicando a mudança.
+| Run (nome no MLflow) | Algoritmo | Features | AUC-ROC | Precision | Recall | F1 | Run ID | Status |
+|---|---|---|---|---|---|---|---|---|
+| mlp-challenger | MLP PyTorch | 9 | 0.5000 | 0.0000 | 0.0000 | 0.0000 | `4af5efe2fc3e438c898f6a007940ac49` | Descartado |
+| mlp-challenger-v2 | MLP PyTorch | 9 | 0.9903 | 0.5128 | 1.0000 | 0.6780 | `ce640719a86a4a8aa7df2cc83e29f276` | Challenger (`fraud-detector-challenger` v1) |
+| xgboost-champion | XGBoost | 9 | 0.9870 | 0.9512 | 0.9750 | 0.9630 | `9723e431e03e48c0bcdf48541ebb70b0` | Superado (champion v1) |
+| xgboost-champion-v2 | XGBoost | 12 | 0.9622 | 0.9737 | 0.9250 | 0.9487 | `8ba5fa1325e8437c8d2e9ad59a5b17e7` | Superado (champion v2) |
+| **xgboost-champion-v2** | **XGBoost** | **17** | **1.0000** | **0.9756** | **1.0000** | **0.9877** | **`fe09a6fca4ef499f86ba57cda879d8fe`** | **Produção (champion v3)** |
+
+> O run do champion v3 se chama `xgboost-champion-v2` no MLflow (mesmo nome do run do v2); a versão do Model Registry é o que os distingue. Exceto o champion v3, as AUCs foram registradas pelos scripts de treino da época, que calculavam a AUC sobre a predição binária (0/1) — por isso o `mlp-challenger` aparece com exatamente 0.5000. Os scripts foram corrigidos para usar a probabilidade; só o champion v3 foi reavaliado (seção 4.1). No MLflow, a métrica `auc` do run do v3 mantém o valor original (0.9997) como histórico; a tag `auc` da versão 3 no Model Registry foi atualizada para 1.0000, com a tag `auc_nota` explicando a mudança.
+>
+> Versões anteriores deste documento listavam uma linha "xgboost-champion-v2 (enriched), AUC 0.9997" com o Run ID `8ba5fa13`, que não corresponde a esse run (AUC 0.9622), e atribuíam ao `mlp-challenger` o Run ID do `xgboost-champion`. A tabela acima foi conferida com o MLflow em 07/12/2026.
 
 ---
 
@@ -132,6 +140,19 @@ O critério adotado é que o **Recall não deve variar significativamente entre 
 
 **Conclusão:** Recall 1.0 em todas as 6 categorias de merchant — o modelo não apresenta disparidade de desempenho entre segmentos. A categoria `educacao` apresenta Precision ligeiramente menor (0.9231) indicando alguns falsos positivos nesse segmento, sem impacto no Recall. Este resultado é consistente com o Recall global do modelo (1.0) e confirma ausência de viés por categoria de estabelecimento.
 
+**Conjunto avaliado:** a tabela acima foi calculada por `notebooks/run_eda.py` sobre o **dataset inteiro** (10.000 transações), do qual 80% foi usado no treino. Recalculada em 07/12/2026 só no conjunto de teste (2.000 transações, 40 fraudes):
+
+| Segmento | N° Fraudes (teste) | Recall | Precision |
+|---|---|---|---|
+| alimentacao | 9 | 1.0000 | 1.0000 |
+| educacao | 3 | 1.0000 | 0.7500 |
+| entretenimento | 8 | 1.0000 | 1.0000 |
+| saude | 3 | 1.0000 | 1.0000 |
+| transporte | 5 | 1.0000 | 1.0000 |
+| varejo | 12 | 1.0000 | 1.0000 |
+
+O recall continua 1.0 em todas as categorias; com 3 a 12 fraudes por segmento, as diferenças de precision não têm significância estatística.
+
 **Ressalva (dados sintéticos):** como o recall global é 1.0 em dados sintéticos de alta separabilidade (ver seção 6 — Limitações), o recall por segmento também é 1.0, o que torna esta análise de disparidade pouco discriminativa. Em dados reais, com recall < 1.0, a fairness deve ser reavaliada por segmento, incluindo precision e taxa de falsos positivos por categoria.
 
 ---
@@ -157,7 +178,7 @@ O critério adotado é que o **Recall não deve variar significativamente entre 
 
 ### 7.1 Feature Importance Global
 
-Disponível via `src/models/explainer.py` usando importâncias nativas do XGBoost (gain). Os valores estão registrados como artefato no MLflow run associado ao modelo v3.
+Importância nativa do XGBoost (gain, `feature_importances_` do modelo), a mesma da seção 3.1. Aparece no gráfico `docs/eda_feature_importance.png` (gerado por `notebooks/run_eda.py`) e na resposta da `explain_prediction_tool`; não é registrada como artefato no MLflow.
 
 ### 7.2 Explicação por Predição
 
@@ -183,9 +204,9 @@ Para outra transação, a função `explain_prediction(transaction, model)` rece
 | **Run ID (v3 — Production)** | `fe09a6fca4ef499f86ba57cda879d8fe` |
 | **Run ID (v2)** | `8ba5fa1325e8437c8d2e9ad59a5b17e7` |
 | **Run ID (v1)** | `9723e431e03e48c0bcdf48541ebb70b0` |
-| **Model Registry** | `fraud-detector-champion`, version 3, tag `stage=production` |
+| **Model Registry** | `fraud-detector-champion`, versão 3, tag `stage=production` (sem stage do MLflow) |
 | **Dataset versão** | enriched-v2 (o run registra o nome da versão; os hashes estão no `dvc.lock`) |
-| **Artefatos registrados** | modelo (flavor sklearn); métricas e parâmetros registrados no run |
+| **Artefatos registrados** | modelo (flavor sklearn), métricas e parâmetros; nenhum outro artefato |
 | **Reprodução** | `make pipeline` gera `models/champion_v3.joblib` com predições idênticas às do modelo v3 do registry (conferido em 06/12/2026) |
 
 ---
@@ -194,14 +215,17 @@ Para outra transação, a função `explain_prediction(transaction, model)` rece
 
 ### 9.1 Carregamento via MLflow
 
-```python
-import mlflow.pyfunc
+As versões não têm stage do MLflow (o projeto usa a tag `stage`), então o modelo é carregado pelo número da versão. O flavor sklearn dá acesso ao `predict_proba`:
 
-model = mlflow.pyfunc.load_model("models:/fraud-detector-champion/Production")
-score = model.predict(transaction_df)
+```python
+import mlflow
+
+mlflow.set_tracking_uri("http://localhost:5001")
+model = mlflow.sklearn.load_model("models:/fraud-detector-champion/3")
+score = model.predict_proba(transaction_df)[:, 1]
 ```
 
-### 9.2 Carregamento via joblib (agente — baixa latência)
+### 9.2 Carregamento via joblib (usado pela API e pelo agente)
 
 ```python
 import joblib
@@ -220,6 +244,6 @@ Python 3.11, dependências de `pyproject.toml` (`pip install -e ".[dev]"`) e com
 
 | Versão | Data | Run ID | Descrição |
 |---|---|---|---|
-| v1 | Abril/2026 | `9723e431e03e48c0bcdf48541ebb70b0` | Modelos iniciais — mlp-challenger e xgboost-champion (dataset base) |
-| v2 | Abril/2026 | `8ba5fa1325e8437c8d2e9ad59a5b17e7` | xgboost-champion-v2 com dataset enriquecido — AUC 0.9997 pela primeira vez |
-| v3 | Abril/2026 | `fe09a6fca4ef499f86ba57cda879d8fe` | Champion — dataset enriched-v2 consolidado, Recall 1.0, promovido a Production |
+| v1 | Abril/2026 | `9723e431e03e48c0bcdf48541ebb70b0` | xgboost-champion, dataset base (9 features) — AUC 0.987, Recall 0.975 |
+| v2 | Abril/2026 | `8ba5fa1325e8437c8d2e9ad59a5b17e7` | xgboost-champion-v2 com 12 features — AUC 0.9622, Recall 0.925 |
+| v3 | Abril/2026 | `fe09a6fca4ef499f86ba57cda879d8fe` | Champion — dataset enriched-v2 (17 features), Recall 1.0, marcado como produção. AUC 1.0000 (recalculada em 12/2026) |

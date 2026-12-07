@@ -49,7 +49,7 @@ Um analista mal-intencionado (ou sistema externo comprometido) envia queries com
 O output do LLM é processado ou exibido sem validação, permitindo que conteúdo gerado pelo modelo cause danos downstream — incluindo exposição de dados sensíveis, XSS ou execução de código.
 
 **Cenário no datathon-fraude:**
-O agente, ao compor uma resposta sobre uma transação, inadvertidamente inclui dados de PII presentes no contexto recuperado pelo RAG (ex: número de CPF, e-mail ou telefone sintético associado ao perfil de cliente no vector store).
+O agente, ao compor uma resposta sobre uma transação, inadvertidamente repete dados pessoais digitados pelo analista na pergunta ou, num cenário com dados reais, presentes no contexto recuperado pelo RAG (CPF, e-mail, telefone). A base vetorial atual é sintética e não contém esses campos.
 
 **Impacto potencial:** Vazamento de dados pessoais (mesmo que sintéticos no ambiente de dev), violação de LGPD em ambiente de produção real, perda de confiança do analista no sistema.
 
