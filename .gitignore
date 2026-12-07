@@ -45,5 +45,4 @@ data/processed/*.parquet
 src/*.egg-info/
 
 # arquivos locais acidentais
-copilot_ui.html
 docs/Arquitetura.jpg

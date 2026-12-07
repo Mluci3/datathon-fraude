@@ -207,3 +207,32 @@ def test_models_lista_versoes(client, monkeypatch):
         "name": "fraud-detector-champion", "version": "3", "stage": "production",
         "algorithm": "N/A", "auc": "1.0", "recall": "N/A", "f1": "N/A",
     }]
+
+
+# ─────────────────────────────────────────────
+# Interface de chat (/ui)
+# ─────────────────────────────────────────────
+
+def test_ui_servida_sem_chave(client):
+    # A página é pública; quem chama /chat é o JavaScript dela, com a chave.
+    resposta = client.get("/ui")
+    assert resposta.status_code == 200
+    assert resposta.headers["content-type"].startswith("text/html")
+    assert "ML Copilot" in resposta.text
+
+
+def test_ui_envia_api_key_e_usa_mesma_origem(client):
+    html = client.get("/ui").text
+    assert "'X-API-Key': apiKey" in html
+    assert "const API_URL = '';" in html          # mesma origem: sem depender de CORS
+    assert "sessionStorage" in html and "localStorage" not in html
+
+
+def test_ui_escapa_mensagem_do_usuario(client):
+    html = client.get("/ui").text
+    assert "escapeHtml(content)" in html
+    assert "${role === 'user' ? content :" not in html
+
+
+def test_ui_fora_do_schema_openapi(client):
+    assert "/ui" not in client.get("/openapi.json").json()["paths"]

@@ -8,11 +8,13 @@ v2: endpoint /chat retorna 'contexts' com os outputs reais das tools
 import logging
 import os
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from langchain_core.callbacks import BaseCallbackHandler
 from pydantic import BaseModel, ValidationError
 
@@ -120,6 +122,18 @@ def health_check():
         version="1.0.0",
         timestamp=datetime.now().isoformat(),
     )
+
+
+UI_PATH = Path(__file__).parent / "static" / "copilot_ui.html"
+
+
+@app.get("/ui", include_in_schema=False)
+def ui():
+    """
+    Interface de chat do ML Copilot. Servida pela própria API (mesma origem, sem CORS);
+    a página é pública, mas pede a API key e a envia no header X-API-Key em cada chamada.
+    """
+    return FileResponse(UI_PATH, media_type="text/html")
 
 
 @app.post("/chat", response_model=ChatResponse, tags=["Agente"], dependencies=[*PROTECTED, Depends(chat_rate_limit)])

@@ -252,6 +252,10 @@ Acima do limite a API responde 429 com `Retry-After`. O contador fica em memóri
 
 ## Como Usar o Agente
 
+### Via interface web
+
+Com a API no ar, acesse [http://localhost:8000/ui](http://localhost:8000/ui). A página pede a API key uma vez, guarda só na sessão do navegador e a envia no header `X-API-Key`. É servida pela própria API (mesma origem), então funciona com o CORS restrito.
+
 ### Via Swagger UI
 
 Acesse [http://localhost:8000/docs](http://localhost:8000/docs), informe a chave em **Authorize** (ou no header `X-API-Key`) e use o endpoint `POST /chat`.
