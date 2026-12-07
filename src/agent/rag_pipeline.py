@@ -140,11 +140,11 @@ def index_fraud_rules(client: ClientAPI, embedder: GoogleGenerativeAIEmbeddings)
     rules = [
         {"id": "rule_001", "text": "Device novo combinado com transação em menos de 30 minutos após acesso é forte indicador de fraude. Dispositivos não reconhecidos são usados em 85% dos casos de fraude por roubo de credenciais."},
         {"id": "rule_002", "text": "IP com score de risco acima de 0.7 indica origem suspeita. IPs de proxies, VPNs e redes TOR são frequentemente usados por fraudadores para mascarar localização real."},
-        {"id": "rule_003", "text": "Transações realizadas entre 00h e 06h têm probabilidade 3x maior de serem fraudes. Fraudadores operam na madrugada quando equipes de monitoramento são menores."},
+        {"id": "rule_003", "text": "Transações realizadas entre 00h e 06h concentram fraude: 31,9% delas são fraude, contra 0,44% no restante do dia. Fraudadores operam na madrugada quando equipes de monitoramento são menores."},
         {"id": "rule_004", "text": "Mais de 2 tentativas falhas nas últimas 24h antes de uma transação aprovada é padrão clássico de ataque de força bruta em cartões. Risco deve ser escalado imediatamente."},
         {"id": "rule_005", "text": "Transação realizada a mais de 50km do endereço habitual do cliente sem notificação prévia de viagem é suspeita. Distância média em fraudes confirmadas é de 80km."},
         {"id": "rule_006", "text": "Velocity acima de 3 transações na mesma hora é anormal. Fraudadores testam cartões clonados com transações pequenas antes de realizar compras de alto valor."},
-        {"id": "rule_007", "text": "Valor acima de 5x a média dos últimos 30 dias do cliente é forte sinal de fraude. Clientes legítimos raramente desviam mais de 3x do padrão habitual."},
+        {"id": "rule_007", "text": "Valor acima de 5x a média dos últimos 30 dias do cliente merece atenção, mas sozinho é sinal fraco: 11% dessas transações são fraude, e 22% das legítimas ficam acima de 3x a média. Combine com device novo, IP de risco e horário."},
         {"id": "rule_008", "text": "Compras em categorias de entretenimento e varejo online à madrugada com device novo combinam múltiplos fatores de risco. Probabilidade de fraude superior a 90%."},
         {"id": "rule_009", "text": "Transações online com cartão de crédito têm maior incidência de fraude que presenciais. O canal online representa 50% das fraudes mas apenas 30% das transações legítimas."},
         {"id": "rule_010", "text": "Tempo menor que 15 minutos entre transações consecutivas em localidades diferentes é fisicamente impossível e indica fraude por clonagem de cartão ou roubo de credenciais."}
@@ -157,14 +157,26 @@ def index_fraud_rules(client: ClientAPI, embedder: GoogleGenerativeAIEmbeddings)
     collection.upsert(ids=ids, embeddings=embeddings, documents=texts, metadatas=[{"rule_id": r["id"]} for r in rules])
     logger.info("✅ Regras de fraude indexadas com sucesso: %d", collection.count())
 
-def search_similar_transactions(query: str, client: ClientAPI, embedder: GoogleGenerativeAIEmbeddings, n_results: int = 5) -> list:
-    """Busca transações similares e retorna lista formatada."""
+def search_similar_transactions(
+    query: str,
+    client: ClientAPI,
+    embedder: GoogleGenerativeAIEmbeddings,
+    n_results: int = 5,
+    is_fraud: int | None = None,
+) -> list:
+    """
+    Busca transações similares e retorna lista formatada.
+
+    `is_fraud` (0 ou 1) restringe a busca a uma classe pelo metadado indexado. Sem o filtro, a busca
+    semântica quase só devolve legítimas: elas são 98% da base.
+    """
     collection = client.get_collection("transactions")
     query_embedding = embedder.embed_query(query)
 
     results = collection.query(
         query_embeddings=[query_embedding],
         n_results=n_results,
+        where={"is_fraud": is_fraud} if is_fraud is not None else None,
         include=["documents", "metadatas", "distances"],
     )
 

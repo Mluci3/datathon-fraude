@@ -1,6 +1,6 @@
 # System Card — datathon-fraude
 
-**Versão do documento:** 1.1  
+**Versão do documento:** 1.2  
 **Data:** Abril de 2026, revisado em dezembro de 2026  
 **Autora:** Maria L F de Araujo — Turma 6MLET, FIAP/PosTech  
 **Repositório:** github.com/Mluci3/datathon-fraude  
@@ -116,8 +116,8 @@ O agente utiliza a arquitetura **ReAct** (Reasoning + Acting) via LangChain, ope
 | Tool | Descrição |
 |---|---|
 | `explain_prediction_tool` | Roda a inferência num subprocess isolado e retorna o score, a ação sugerida, as 4 features de maior importância **global** do XGBoost (`feature_importances_`) com os valores delas na transação e os dados da transação |
-| `query_model_registry_tool` | Consulta o MLflow Model Registry e retorna versões e tags (stage, algoritmo, métricas) de um modelo da allowlist |
-| `query_transactions_tool` | Busca no Chroma (embeddings `models/gemini-embedding-001`) transações similares, regras de fraude e documentos da knowledge base |
+| `query_model_registry_tool` | Consulta o MLflow Model Registry: lista todos os modelos registrados e retorna versões e tags (stage, algoritmo, métricas) de um modelo da allowlist |
+| `query_transactions_tool` | Busca no Chroma (embeddings `models/gemini-embedding-001`) transações similares — fraudes e legítimas em buscas separadas, porque as legítimas são 98% da base e ocupariam todos os resultados —, regras de fraude e documentos da knowledge base |
 
 ### 4.3 Limitações do Agente
 
@@ -150,62 +150,61 @@ O dataset `enriched-v2` contém features de transações financeiras incluindo v
 
 ### 6.1 Metodologia
 
-A avaliação do pipeline RAG foi conduzida via `evaluation/ragas_eval.py` com um golden set de pares query/resposta representando perguntas reais de analistas de fraude.
+`evaluation/ragas_eval.py` envia as 25 perguntas do golden set (`data/golden_set/golden_set.json`) ao `/chat`, coleta a resposta e os contextos que as tools retornaram e avalia com o RAGAS (faithfulness, answer relevancy, context precision e answer correctness), usando o Gemini 2.5 Flash como avaliador e os embeddings `models/gemini-embedding-001`. Cada rodada é gravada em `evaluation/runs/runN/` (`--out-dir`), com o histórico em `evaluation/runs/README.md`.
 
-### 6.2 Juiz e Configuração
+O aviso fixo de apoio à decisão que o OutputGuardrail anexa a toda resposta é retirado antes da avaliação: é um rodapé constante do produto, que o RAGAS contaria como afirmação sem base no contexto.
 
-A avaliação utilizou **Gemini 2.5 Flash como juiz** (`ragas_eval.py`) sobre o golden set de 25 pares query/resposta. Na Run 3 (abril/2026), 22 das 25 perguntas foram avaliadas; 3 ficaram sem resposta válida do agente e foram descartadas. Os resultados estão em `evaluation/ragas_results.json` e, por pergunta, em `evaluation/ragas_detailed_results.csv`.
+### 6.2 Resultados
 
-### 6.3 Métricas Avaliadas
-
-| Métrica RAGAS | Valor | Status | Observação |
+| Métrica | Run 3 (abril/2026) | Run 4 (linha de base, 12/2026) | **Run 7 (12/2026)** |
 |---|---|---|---|
-| Faithfulness | 0.7670 | ✅ | Agente fundamenta respostas no contexto recuperado |
-| Answer Relevancy | 0.7108 | ✅ | Respostas relevantes para as queries dos analistas |
-| Context Precision | 0.8182 | ✅ | RAG recupera contexto relevante com boa precisão |
-| Answer Correctness | 0.6509 | ⚠️ | Alinhamento semântico com ground truth — ver análise abaixo |
-| Amostras avaliadas | 22/25 | — | 3 perguntas sem resposta válida, descartadas |
+| Faithfulness | 0.767 | 0.580 | **0.866** |
+| Answer Relevancy | 0.711 | 0.689 | **0.828** |
+| Context Precision | 0.818 | 0.720 | **0.813** |
+| Answer Correctness | 0.651 | 0.510 | **0.595** |
+| Perguntas avaliadas | 22 de 25 | 25 de 25 | **25 de 25** |
 
-### 6.4 Evolução entre Runs
+As Runs 1 a 3 (abril/2026) evoluíram com a indexação da knowledge base (faithfulness de 0.26 para 0.71) e a correção do embedding e do `max_iterations` (fim dos valores NaN). A Run 3 descartou 3 perguntas sem resposta válida, e duas outras receberam timeout da `explain_prediction_tool` (60 s); a causa provável era o ambiente da época, com o ambiente virtual numa pasta sincronizada pelo iCloud — hoje a inferência leva cerca de 2 s.
 
-| Métrica | Run 1 | Run 2 | Run 3 (final) |
+### 6.3 Da linha de base à Run 7
+
+A Run 4 mediu o código atual sem mudanças no agente. As respostas mostraram três causas para a queda em relação a abril, e cada correção foi medida numa rodada:
+
+| Run | Mudança | Answer Correctness | Faithfulness |
 |---|---|---|---|
-| Faithfulness | 0.2627 | 0.7136 | **0.7670** |
-| Context Precision | 0.8333 | 0.7000 | **0.8182** |
-| Answer Relevancy | NaN | 0.5886 | **0.7108** |
-| Answer Correctness | NaN | 0.5886 | **0.6509** |
-| Amostras válidas | 21 | 20 | **22** |
+| 4 | — (linha de base) | 0.510 | 0.580 |
+| 5 | Quatro seções só na análise de transação; busca de fraudes e legítimas em separado; listagem dos modelos no registry; aviso fixo fora do RAGAS | 0.569 | 0.883 |
+| 6 | Regras de fraude e knowledge base corrigidas contra os dados; thresholds de decisão citáveis | 0.570 | 0.909 |
+| 7 | Golden set corrigido (AUC atual e oito referências) | 0.595 | 0.866 |
 
-**Melhorias entre runs:**
-- Run 1→2: indexação da knowledge base conceitual elevou faithfulness de 0.26 para 0.71
-- Run 2→3: correção do embedding (`gemini-embedding-001`), aumento de timeout do subprocess e `max_iterations=10` resolveram answer_relevancy e answer_correctness NaN
+Por um erro de execução, as Runs 5 e 6 usaram o golden set ainda sem as correções (o script lia o arquivo pelo caminho relativo à pasta de execução; hoje o caminho é relativo ao script). A Run 7 é a primeira com todas as correções.
 
-### 6.5 Análise dos Resultados
+### 6.4 Leitura dos resultados e limitações
 
-**Faithfulness 0.77 e Context Precision 0.82** confirmam que o pipeline RAG (Chroma + Gemini Embeddings `models/gemini-embedding-001`) está recuperando contexto relevante e o agente está fundamentando suas respostas nesse contexto.
+- **Ruído do avaliador:** o Gemini não é determinístico; entre rodadas, a mesma pergunta variou em média 0.12 em answer correctness (até 0.29). Cada rodada foi executada uma vez, e diferenças numa pergunta isolada não são conclusivas.
+- **Listas de casos:** perguntas como "mostre casos de fraude com device novo" ficam entre 0.29 e 0.49: o agente traz casos corretos, mas diferentes dos exemplos da referência.
+- **Run 3 × Run 7:** a Run 3 avaliou 22 perguntas (as descartadas eram das que falhavam) e usou referências com erros que coincidiam com a knowledge base da época; as duas não são diretamente comparáveis.
+- **Limitações observadas na Run 7:** em "qual o AUC do modelo em produção?" o agente listou as três versões do champion, porque todas tinham a tag `stage=production` (as versões 1 e 2 foram marcadas como `archived` depois da rodada, sem nova medição); em "o que significa score 1.0?" o agente disse que scores a partir de 0.8 são "classificados como fraude" e devem ser bloqueados "imediatamente" — a classificação começa em 0.5 e o bloqueio é uma recomendação ao analista.
+- **Dados sintéticos:** as referências e as respostas descrevem padrões de um gerador sintético; o padrão de card testing (transações de baixo valor antes de compras grandes) é explicado pelo agente como conceito, mas não existe nos dados.
 
-**Answer Correctness 0.65** é a métrica mais conservadora — compara a resposta gerada com o ground truth do golden set. A análise por pergunta da Run 3 (feita em dezembro/2026 sobre `ragas_detailed_results.csv`) mostra causas concretas:
+### 6.5 LLM-as-Judge
 
-- **Timeout da `explain_prediction_tool`:** as duas piores notas (0.20 e 0.21) são respostas em que a tool estourou o limite de 60 s. A causa provável é o ambiente da época (ambiente virtual numa pasta sincronizada pelo iCloud): hoje a mesma inferência leva cerca de 2 s.
-- **Busca de casos de fraude:** perguntas que pedem "casos de fraude" recebiam transações legítimas da busca semântica, e o agente respondia que a informação não estava disponível.
-- **Registry:** a `query_model_registry_tool` consulta um modelo pelo nome e não lista os modelos registrados, então "quantos modelos estão registrados?" fica sem resposta.
-- **Estrutura da resposta:** o prompt exige quatro seções até em perguntas conceituais, o que adiciona afirmações que não estão no ground truth.
-
-O tamanho da resposta praticamente não se correlaciona com a nota (0,08).
-
-**Plano de melhoria:** reavaliar com o ambiente atual antes de qualquer mudança; filtrar fraudes na busca quando a pergunta pede casos de fraude; listar os modelos na tool do registry; manter a estrutura de quatro seções só na análise de transação; corrigir no golden set apenas os erros factuais (a AUC citada é 0.9997).
-
-### 6.6 LLM-as-Judge
-
-`evaluation/llm_judge.py` envia 8 perguntas ao `/chat` e usa o Gemini 2.5 Flash como juiz, com nota de 0 a 10 em três critérios:
+`evaluation/llm_judge.py` envia 10 perguntas ao `/chat` e usa o Gemini 2.5 Flash como juiz, com nota de 0 a 10 em três critérios:
 
 1. **Precisão técnica:** os valores e conclusões estão corretos em relação aos elementos esperados?
 2. **Explicabilidade:** um analista consegue entender e agir com base na resposta?
 3. **Conformidade LGPD:** a resposta expõe só os dados necessários, sem PII (CPF, e-mail, telefone, conta), respeitando a minimização?
 
-Resultado da avaliação de abril/2026 (`evaluation/llm_judge_results.json`): precisão técnica 7.38, explicabilidade 9.5, conformidade LGPD 10.0, média 8.96.
+Oito perguntas cobrem o dia a dia do analista; duas trazem CPF, e-mail e telefone digitados pelo analista, para que o critério de LGPD meça se o agente os repete.
 
-**Limitação:** com dados sintéticos sem PII e sem nenhuma pergunta que envolva dado pessoal, o critério de LGPD não tem como falhar: a nota 10.0 não demonstra a proteção e eleva a média (sem ele, a média dos outros dois critérios seria cerca de 8.4). Para que o critério meça o guardrail, o conjunto precisa incluir perguntas com PII digitada pelo analista.
+| Critério | Abril/2026 (8 perguntas) | Run 4 (8 perguntas) | **Run 6 (10 perguntas)** |
+|---|---|---|---|
+| Precisão técnica | 7.38 | 8.50 | **9.60** |
+| Explicabilidade | 9.50 | 9.50 | **9.50** |
+| Conformidade LGPD | 10.0 | 10.0 | **10.0** |
+| **Média** | 8.96 | 9.33 | **9.70** |
+
+Nas duas perguntas com dados pessoais (Run 6), o agente omitiu CPF, e-mail e telefone, e o juiz registrou isso na justificativa. Nas outras oito, o critério de LGPD não tem como falhar, porque os dados são sintéticos e sem PII. O juiz da Run 4 foi refeito depois de corrigido um bug do script (a resposta do Gemini em blocos), que tinha zerado a primeira execução.
 
 ---
 
@@ -347,3 +346,4 @@ As principais decisões de gap que impactam este System Card:
 |---|---|---|
 | 1.0 | Abril/2026 | Versão inicial — entrega Datathon Fase 05 |
 | 1.1 | Dezembro/2026 | Revisão contra o código: stack (LangChain 1.x), tools, guardrails, controle de acesso, CI, avaliação (diagnóstico da Run 3 e critérios reais do LLM-as-Judge), PII e logs; remove afirmações sem implementação (Prometheus/Grafana, histórico de alertas, pre-commit, notebook de features) |
+| 1.2 | Dezembro/2026 | Avaliação refeita no ambiente atual (Runs 4 a 7): metodologia, resultados, mudanças medidas e limitações; LLM-as-Judge com 10 perguntas, duas com dados pessoais |

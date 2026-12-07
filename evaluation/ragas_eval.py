@@ -11,12 +11,18 @@ Correções v2:
 import json
 import logging
 import os
+import sys
 import time
+from pathlib import Path
 import requests
 import pandas as pd
 from dotenv import load_dotenv
 
 from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
+
+# O aviso fixo do OutputGuardrail vem de src/; o script roda a partir da raiz ou de evaluation/.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.guardrails.output_guardrail import DISCLAIMER  # noqa: E402
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
@@ -52,7 +58,8 @@ def wait_rate_limit(r: requests.Response) -> bool:
     return True
 
 
-GOLDEN_SET_PATH = "data/golden_set/golden_set.json"
+# Relativo ao repositório, não à pasta de onde o script é chamado.
+GOLDEN_SET_PATH = str(Path(__file__).resolve().parents[1] / "data" / "golden_set" / "golden_set.json")
 
 # ─────────────────────────────────────────────
 # CORREÇÃO 1: endpoint que retorna resposta + contexto real
@@ -96,7 +103,7 @@ def query_agent_with_context(question: str, retries: int = 2) -> tuple[str, list
     return "", []
 
 
-def evaluate_rag(golden_set_path: str = GOLDEN_SET_PATH) -> dict:
+def evaluate_rag(golden_set_path: str = GOLDEN_SET_PATH, out_dir: str = "evaluation") -> dict:
     """Avalia o pipeline RAG usando Gemini como juiz."""
     from ragas import evaluate
     from ragas.dataset_schema import SingleTurnSample, EvaluationDataset
@@ -115,6 +122,9 @@ def evaluate_rag(golden_set_path: str = GOLDEN_SET_PATH) -> dict:
         logger.info("Pergunta %d/%d: %s", i + 1, len(golden_set), question[:60])
 
         answer, dynamic_contexts = query_agent_with_context(question)
+        # O aviso de apoio à decisão é um rodapé fixo do OutputGuardrail, igual em toda resposta.
+        # Para o RAGAS ele seria uma afirmação sem base no contexto; avalia-se só o texto do agente.
+        answer = answer.replace(DISCLAIMER, "").strip()
 
         if not answer:
             logger.warning("⚠️ Pergunta %d ignorada (vazia após retries)", i + 1)
@@ -188,7 +198,7 @@ def evaluate_rag(golden_set_path: str = GOLDEN_SET_PATH) -> dict:
     logger.info("Avaliação concluída. Processando resultados...")
 
     df_results = result.to_pandas()
-    df_results.to_csv("evaluation/ragas_detailed_results.csv", index=False)
+    df_results.to_csv(f"{out_dir}/ragas_detailed_results.csv", index=False)
 
     # Log por amostra para diagnóstico
     logger.info("\n=== Detalhamento por amostra ===")
@@ -225,8 +235,15 @@ def evaluate_rag(golden_set_path: str = GOLDEN_SET_PATH) -> dict:
 
 
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Avaliação RAGAS do agente via /chat.")
+    parser.add_argument("--out-dir", default="evaluation",
+                        help="Pasta dos resultados (ex.: evaluation/runs/run4). Padrão: evaluation/")
+    args = parser.parse_args()
+    os.makedirs(args.out_dir, exist_ok=True)
     try:
-        scores = evaluate_rag()
+        scores = evaluate_rag(out_dir=args.out_dir)
         print("\n=== RAGAS Results (Gemini Judge) ===")
         for k, v in scores.items():
             if isinstance(v, float):
@@ -235,10 +252,10 @@ if __name__ == "__main__":
             else:
                 print(f"   {k}: {v}")
 
-        with open("evaluation/ragas_results.json", "w") as f:
+        with open(f"{args.out_dir}/ragas_results.json", "w") as f:
             json.dump(scores, f, indent=2)
-        print("\nRelatório salvo em evaluation/ragas_results.json")
-        print("Detalhamento por amostra: evaluation/ragas_detailed_results.csv")
+        print(f"\nRelatório salvo em {args.out_dir}/ragas_results.json")
+        print(f"Detalhamento por amostra: {args.out_dir}/ragas_detailed_results.csv")
 
     except Exception as e:
         logger.error("Erro na execução: %s", e)

@@ -1,0 +1,8 @@
+{
+  "faithfulness": 0.8655,
+  "answer_relevancy": 0.8278,
+  "context_precision": 0.8133,
+  "answer_correctness": 0.595,
+  "n_samples": 25,
+  "n_skipped": 0
+}

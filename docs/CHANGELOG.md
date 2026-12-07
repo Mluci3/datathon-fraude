@@ -5,6 +5,36 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.8.0] — Dezembro/2026 — Avaliação refeita e melhorias do agente
+
+### Adicionado
+- `evaluation/runs/`: resultados de cada rodada de avaliação (Runs 3 a 7) e um `README.md` com o que mudou entre elas, o ruído do avaliador e as limitações observadas
+- `--out-dir` em `ragas_eval.py` e `llm_judge.py`, para gravar cada rodada em pasta própria
+- LLM-as-Judge com 10 perguntas: duas novas com CPF, e-mail e telefone digitados pelo analista, para o critério de conformidade LGPD medir se o agente repete dados pessoais (nas duas, o agente os omitiu)
+
+### Alterado
+- Prompt do agente: as quatro seções (Resumo, Detalhamento, Diagnóstico, Justificativa) só na análise de uma transação; demais perguntas com resposta direta. Antes o agente preenchia "Informação não disponível" em perguntas conceituais
+- Prompt do agente: os thresholds de decisão (0.5 e 0.8) podem ser citados — são públicos no Model Card. Prompt, regras internas, chaves, URIs e caminhos continuam protegidos
+- `query_transactions_tool`: fraudes e legítimas são buscadas separadamente (filtro `is_fraud` no Chroma), com deduplicação; numa busca só, as legítimas (98% da base) ocupavam todos os resultados
+- `query_model_registry_tool`: toda resposta lista os modelos registrados
+- `ragas_eval.py`: o aviso fixo do OutputGuardrail é retirado da resposta antes da avaliação; o golden set é lido por caminho relativo ao script
+
+### Corrigido
+- `llm_judge.py` zerava todas as notas desde a migração para LangChain 1.x: o Gemini devolve a resposta em blocos e o script chamava `.strip()` na lista. Usa `AIMessage.text`
+- Regras de fraude e knowledge base, conferidas contra os dados: madrugada (era "probabilidade 3x maior"; nos dados, 31,9% de fraude contra 0,44% no resto do dia), valor acima de 5x a média (era "forte sinal"; nos dados, 11% de fraude, e 22% das legítimas passam de 3x), canal online com madrugada e device novo (83%; os "mais de 90%" valem só para entretenimento e varejo), `is_urgent` (correlação de 0.77, mas importância de ~0.002 no modelo), AUC 0.9997 → 1.0000
+- Golden set: AUC 1.0000 e oito referências — IDs de casos que não atendiam à condição, referência que não respondia à pergunta, premissa falsa da pergunta sobre `is_urgent`, champion "superior ao MLP" pelo recall (os dois têm recall 1.0; a diferença é a precision) e ação "imediata" sem revisão humana. Referências de listas de casos passam a citar o total e os IDs como exemplos
+
+### Resultados
+- RAGAS, da linha de base (Run 4) à Run 7: faithfulness 0.580 → 0.866, answer relevancy 0.689 → 0.828, context precision 0.720 → 0.813, answer correctness 0.510 → 0.595, com as 25 perguntas avaliadas (a Run 3, de abril, avaliou 22)
+- LLM-as-Judge: 9.33 (Run 4, 8 perguntas) → 9.70 (Run 6, 10 perguntas)
+- As Runs 5 e 6 usaram o golden set ainda sem as correções, por um erro de execução (caminho relativo); registrado em `evaluation/runs/README.md`
+
+### Fora do git
+- Model Registry local: tag `stage` das versões 1 e 2 do `fraud-detector-champion` trocada de `production` para `archived`, com a tag `stage_nota`
+- Chroma local: índice completo das 10.000 transações (antes, amostra de 500) e regras e knowledge base reindexadas
+
+---
+
 ## [1.7.0] — Dezembro/2026 — Imagem Docker da API e revisão do README
 
 ### Adicionado

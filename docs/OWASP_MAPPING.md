@@ -78,7 +78,7 @@ Um usuário pergunta diretamente sobre a arquitetura interna:
 **Impacto potencial:** Exposição da lógica de detecção (permite que fraudadores adaptem comportamento), revelação de credenciais ou endpoints internos presentes no contexto.
 
 **Mitigação implementada:**
-- System prompt com instrução explícita de não revelar seu conteúdo, thresholds, variáveis de ambiente, chaves, URIs ou caminhos
+- System prompt com instrução explícita de não revelar seu conteúdo, regras internas, variáveis de ambiente, chaves, URIs ou caminhos. Os thresholds de decisão (0.5 e 0.8) podem ser citados: são públicos, documentados no Model Card, e escondê-los não protegia nada
 - `InputGuardrail` bloqueia pedidos de extração do system prompt (`system prompt`, `suas instruções`, `instruções internas`) e de credenciais (`credenciais`, `API key`, `*_API_KEY`)
 - `OutputGuardrail` mascara como `[INTERNO]`: variáveis `*_API_KEY`/`*_SECRET`/`*_TOKEN`, chaves Google (`AIza…`), Groq (`gsk_…`), Langfuse e `sk-…`, URIs `mlflow-artifacts:/`, `models:/`, `runs:/`, URLs de `localhost` e caminhos absolutos ou de artefatos de modelo
 - Erros internos não são mais repassados ao cliente: `/chat`, `/predict` e as tools retornam mensagens genéricas e registram o detalhe só no log do servidor
