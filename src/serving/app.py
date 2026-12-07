@@ -78,6 +78,27 @@ class ContextCollectorCallback(BaseCallbackHandler):
             self.contexts.append(output.strip())
 
 
+def agent_output_text(output: Any) -> str:
+    """
+    Normaliza a saída do agente para texto.
+
+    Com langchain-google-genai 4.x, o Gemini devolve uma lista de blocos de conteúdo
+    ([{"type": "text", "text": ...}, ...]) em vez de uma string; só os blocos de texto
+    entram na resposta (blocos de raciocínio ou assinatura são descartados).
+    """
+    if isinstance(output, str):
+        return output
+    if isinstance(output, list):
+        partes = []
+        for bloco in output:
+            if isinstance(bloco, str):
+                partes.append(bloco)
+            elif isinstance(bloco, dict) and bloco.get("type") == "text":
+                partes.append(str(bloco.get("text", "")))
+        return "".join(partes)
+    return str(output) if output is not None else ""
+
+
 # ─────────────────────────────────────────────
 # SCHEMAS
 # ─────────────────────────────────────────────
@@ -165,15 +186,16 @@ def chat(request: ChatRequest):
             config={"callbacks": [collector]},
         )
 
+        resposta = agent_output_text(result.get("output"))
         logger.info(
             "Contexts coletados: %d chunks | resposta: %d chars",
             len(collector.contexts),
-            len(result["output"]),
+            len(resposta),
         )
 
         # OWASP LLM02/LLM06/LLM09 — PII e internals removidos, score checado,
         # disclaimer anexado. Os contexts passam pela mesma redação de PII.
-        checked = output_guardrail.check(result["output"])
+        checked = output_guardrail.check(resposta)
 
         return ChatResponse(
             response=checked.text,
