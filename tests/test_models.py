@@ -174,3 +174,62 @@ def test_register_models_sem_run_nao_registra(monkeypatch):
 
     registry.register_models()
     assert client.tags == {}
+
+
+# ─────────────────────────────────────────────
+# export do champion (estágio `train` do pipeline DVC)
+# ─────────────────────────────────────────────
+
+def test_fit_champion_metricas_e_parametros(features_df):
+    modelo, params, metricas = train.fit_champion(features_df)
+
+    assert params["n_estimators"] == 300 and params["random_state"] == 42
+    assert metricas["n_features"] == len(FEATURE_COLS)
+    assert metricas["n_samples_train"] + metricas["n_samples_test"] == len(features_df)
+    for nome in ("auc", "precision", "recall", "f1"):
+        assert 0.0 <= metricas[nome] <= 1.0
+    assert list(modelo.feature_names_in_) == FEATURE_COLS
+
+
+def test_fit_champion_deterministico(features_df):
+    _, _, a = train.fit_champion(features_df)
+    _, _, b = train.fit_champion(features_df)
+    assert a == b
+
+
+def test_export_champion_grava_modelo_e_metricas(tmp_path, features_df):
+    import json
+
+    import joblib
+
+    features = tmp_path / "features.csv"
+    features_df.to_csv(features, index=False)
+    modelo_path = tmp_path / "models" / "champion.joblib"
+    metricas_path = tmp_path / "metrics" / "champion.json"
+
+    retorno = train.export_champion(str(features), str(modelo_path), str(metricas_path))
+
+    gravado = json.loads(metricas_path.read_text())
+    assert gravado == retorno
+    assert all(len(str(v).split(".")[-1]) <= 4 for v in gravado.values() if isinstance(v, float))
+    modelo = joblib.load(modelo_path)
+    assert modelo.predict_proba(features_df[FEATURE_COLS].head(3)).shape == (3, 2)
+
+
+def test_dvc_yaml_aponta_para_arquivos_existentes():
+    import os
+
+    import yaml
+
+    with open("dvc.yaml") as f:
+        estagios = yaml.safe_load(f)["stages"]
+    assert list(estagios) == ["generate", "features", "train"]
+    for nome, estagio in estagios.items():
+        script = estagio["cmd"].split()[1]
+        assert os.path.exists(script), f"{nome}: {script} não existe"
+        for dep in estagio["deps"]:
+            if dep.startswith("src/"):
+                assert os.path.exists(dep), f"{nome}: dependência {dep} não existe"
+    # a saída de cada estágio alimenta o seguinte
+    assert estagios["generate"]["outs"][0] in estagios["features"]["deps"]
+    assert estagios["features"]["outs"][0] in estagios["train"]["deps"]

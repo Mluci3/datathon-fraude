@@ -1,4 +1,4 @@
-.PHONY: install data train serve test lint security audit check
+.PHONY: install data pipeline repro-check train serve test lint security audit check
 
 # Vulnerabilidades sem correção publicada em nenhuma versão (risco aceito).
 # Justificativa de cada uma em docs/OWASP_MAPPING.md (LLM05). Revisar a cada atualização.
@@ -14,6 +14,16 @@ install:
 data:
 	python src/data/synthetic_generator.py
 
+# Gera dados, features e o champion (models/champion_v3.joblib) sem MLflow. Só refaz o que mudou.
+pipeline:
+	dvc repro
+
+# Refaz o pipeline do zero e falha se algum hash ou métrica divergir do que está versionado.
+repro-check:
+	dvc repro --force
+	git diff --exit-code -- dvc.lock metrics/
+
+# Treina e registra o run no MLflow (precisa do servidor em MLFLOW_TRACKING_URI).
 train:
 	python src/models/train.py
 

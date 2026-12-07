@@ -1,0 +1,29 @@
+# Pipeline de dados e modelo: gerador sintético (seed 42) → features → champion.
+# `dvc repro` refaz só o que mudou; o dvc.lock registra o hash de cada entrada e saída.
+# A cadeia é determinística: o CI roda o pipeline do zero e confere se os hashes batem com o lock.
+stages:
+  generate:
+    cmd: python src/data/synthetic_generator.py
+    deps:
+      - src/data/synthetic_generator.py
+    outs:
+      - data/raw/transactions.csv
+
+  features:
+    cmd: python src/features/feature_engineering.py
+    deps:
+      - src/features/feature_engineering.py
+      - data/raw/transactions.csv
+    outs:
+      - data/processed/features.csv
+
+  train:
+    cmd: python src/models/train.py --export
+    deps:
+      - src/models/train.py
+      - data/processed/features.csv
+    outs:
+      - models/champion_v3.joblib
+    metrics:
+      - metrics/champion.json:
+          cache: false

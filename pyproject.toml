@@ -6,7 +6,6 @@ requires-python = ">=3.11"
 
 dependencies = [
     # dados
-    "sdv>=1.9.0",
     "pandas>=2.0.0,<3",           # evidently 0.7.x não é compatível com pandas 3
     "numpy>=1.26.0",
     "pandera>=0.18.0",

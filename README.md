@@ -73,7 +73,7 @@ A indexação da knowledge base conceitual (Run 1→2) elevou o faithfulness; a 
 > As métricas acima são excelentes porque o modelo foi treinado e avaliado em **dados sintéticos**. Elas **não devem ser lidas como o desempenho esperado em produção real**.
 
 **Por que as métricas são tão altas (AUC 1.0, Recall 1.0):**
-- O dataset é 100% sintético (10.000 transações, ~2% de fraude, `seed=42`, gerado com SDV e versionado via DVC). Como os padrões de fraude são gerados a partir de regras e distribuições conhecidas, as classes ficam muito mais **separáveis** do que em dados reais — por isso AUC ~1.0 e Recall 1.0.
+- O dataset é 100% sintético (10.000 transações, ~2% de fraude, `seed=42`, gerado por `src/data/synthetic_generator.py` e reproduzido pelo pipeline DVC). Como os padrões de fraude são gerados a partir de regras e distribuições conhecidas, as classes ficam muito mais **separáveis** do que em dados reais — por isso AUC ~1.0 e Recall 1.0.
 - Em fraude real os padrões são ruidosos, mudam no tempo (*concept drift*) e os fraudadores se adaptam de forma adversarial. Métricas quase perfeitas são esperadas em dados sintéticos separáveis, não em produção.
 
 **O que mudaria com dados reais:**
@@ -155,13 +155,24 @@ cd datathon-fraude
 python -m venv .venv
 source .venv/bin/activate  # Linux/Mac
 
-# 3. Instale as dependências
-pip install -e .
+# 3. Instale as dependências (".[dev]" inclui pytest, ruff, mypy, bandit e pip-audit)
+pip install -e ".[dev]"
 
 # 4. Configure as variáveis de ambiente
 cp .env.example .env
 # Edite o .env com suas chaves de API
+
+# 5. Gere os dados e o modelo (pipeline DVC: transações → features → champion)
+make pipeline
 ```
+
+Os dados e o modelo não ficam no git: o pipeline (`dvc.yaml`) os gera a partir do código, de forma determinística (seed 42). O `dvc.lock` registra o hash de cada etapa, e o CI roda `make repro-check`, que refaz tudo do zero e falha se algum hash ou métrica divergir. O `models/champion_v3.joblib` gerado é idêntico ao registrado como `fraud-detector-champion` v3 no MLflow.
+
+| Comando | O que faz |
+|---|---|
+| `make pipeline` | Gera transações, features e o champion (`dvc repro`), sem MLflow |
+| `make train` | Treina e registra o run no MLflow (precisa do servidor) |
+| `make check` | Lint, tipos, bandit, pip-audit e testes — o mesmo que o CI |
 
 ---
 
@@ -303,8 +314,8 @@ datathon-fraude/
 ├── data/
 │   ├── golden_set/              # 25 pares para avaliação RAGAS
 │   ├── knowledge_base/          # Base conceitual do domínio de fraude
-│   ├── processed/               # Features processadas (DVC)
-│   └── raw/                     # Dados brutos sintéticos (DVC)
+│   ├── processed/               # Features (gerado por `make pipeline`)
+│   └── raw/                     # Transações sintéticas (gerado por `make pipeline`)
 ├── docs/
 │   ├── BENCHMARK.md             # Comparativo 3 configurações de LLM
 │   ├── CHANGELOG.md             # Histórico de versões
@@ -319,7 +330,7 @@ datathon-fraude/
 │   ├── llm_judge.py             # LLM-as-Judge (3 critérios)
 │   └── drift_results.json       # Resultados de drift detection
 ├── models/
-│   └── champion_v3.joblib       # Modelo champion serializado
+│   └── champion_v3.joblib       # Modelo champion (gerado por `make pipeline`)
 ├── notebooks/
 │   ├── run_eda.py               # Script EDA
 │   └── eda_report.html          # Relatório EDA gerado

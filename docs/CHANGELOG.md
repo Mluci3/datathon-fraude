@@ -5,6 +5,28 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.3.0] — Dezembro/2026 — Pipeline reproduzível de dados e modelo
+
+### Adicionado
+- `dvc.yaml` com os estágios `generate` → `features` → `train` e `dvc.lock` com os hashes de cada etapa
+- `make pipeline` (gera dados e modelo, sem MLflow) e `make repro-check` (refaz tudo do zero e falha se algum hash ou métrica divergir); o CI roda `repro-check` antes dos testes, então os testes de ponta a ponta com o modelo real também rodam no CI
+- `metrics/champion.json` versionado no Git (métricas do champion, visíveis em `dvc metrics show`)
+- `train.py`: receita de treino extraída para `fit_champion`, usada pelo MLflow (`make train`) e pelo export do `.joblib` (`--export`)
+
+### Verificado
+- Origem do `models/champion_v3.joblib`: é o modelo do run `fe09a6fc…` (`fraud-detector-champion` v3). O pipeline reproduz os três artefatos byte a byte: `transactions.csv`, `features.csv` e o `.joblib`
+
+### Removido
+- `data/raw/transactions.csv.dvc` e `data/processed/features.csv.dvc`: apontavam para versões antigas dos dados (o `features.csv` de 10 colunas, sem `transaction_id`) e não havia DVC remote configurado
+- Dependência `sdv`: não era usada; o gerador usa numpy
+
+### Corrigido
+- Documentação dizia que os dados eram gerados com SDV, que o hash DVC estava registrado no run do MLflow e que havia DVC remote; nada disso existia
+- MODEL_CARD: nome do experimento (`datathon-fraude`), caminho do `.joblib` e artefatos realmente registrados no run
+- CI: `pip-audit` falhava por `filelock` e `setuptools` antigos vindos do índice do PyTorch e do runner; torch passa a ser instalado com `--no-deps` e pip/setuptools são atualizados. Actions atualizadas para versões em Node 24
+
+---
+
 ## [1.2.0] — Dezembro/2026 — CI, testes e dependências
 
 ### CI

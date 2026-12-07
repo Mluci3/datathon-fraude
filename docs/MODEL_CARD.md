@@ -41,9 +41,9 @@ Dado o vetor de features de uma transação financeira, o modelo retorna:
 |---|---|
 | **Dataset** | enriched-v2 |
 | **Tipo** | Dados sintéticos — gerados para o desafio Datathon Fase 05 |
-| **Versionamento** | DVC (hash registrado no MLflow run associado ao modelo v3) |
+| **Versionamento** | Pipeline DVC (`dvc.yaml`); hashes de dados e modelo no `dvc.lock` |
 | **PII** | Ausente — dataset sintético sem informações pessoais reais |
-| **Armazenamento** | DVC remote — nunca commitado no Git |
+| **Armazenamento** | Não versionado no Git nem em DVC remote: gerado de forma determinística por `make pipeline` (seed 42) |
 
 ### 2.1 Características do Dataset
 
@@ -177,13 +177,14 @@ PYTHONPATH=src python src/models/explainer.py --transaction_id <id>
 
 | Campo | Valor |
 |---|---|
-| **MLflow Experiment** | `fraud-detection` |
+| **MLflow Experiment** | `datathon-fraude` |
 | **Run ID (v3 — Production)** | `fe09a6fca4ef499f86ba57cda879d8fe` |
 | **Run ID (v2)** | `8ba5fa1325e8437c8d2e9ad59a5b17e7` |
 | **Run ID (v1)** | `9723e431e03e48c0bcdf48541ebb70b0` |
-| **Model Registry** | `fraud-detector-champion`, version 3, stage: Production |
-| **Dataset versão** | enriched-v2 (hash DVC registrado no run) |
-| **Artefatos registrados** | modelo joblib, feature importance chart, métricas de avaliação |
+| **Model Registry** | `fraud-detector-champion`, version 3, tag `stage=production` |
+| **Dataset versão** | enriched-v2 (o run registra o nome da versão; os hashes estão no `dvc.lock`) |
+| **Artefatos registrados** | modelo (flavor sklearn); métricas e parâmetros registrados no run |
+| **Reprodução** | `make pipeline` gera `models/champion_v3.joblib` com predições idênticas às do modelo v3 do registry (conferido em 06/12/2026) |
 
 ---
 
@@ -203,7 +204,7 @@ score = model.predict(transaction_df)
 ```python
 import joblib
 
-model = joblib.load("models/fraud_detector_champion_v3.joblib")
+model = joblib.load("models/champion_v3.joblib")
 score = model.predict_proba(transaction_df)[:, 1]
 ```
 

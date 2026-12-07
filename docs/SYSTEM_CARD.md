@@ -99,11 +99,11 @@ O sistema opera como um **ML Copilot** — um assistente conversacional para ana
 O padrão `ruff` foi configurado com `line-length = 150` (em vez do default 88) para acomodar strings de regras de negócio e mensagens de log do domínio de fraude que excedem 88 caracteres sem quebra semântica natural. A configuração está em `pyproject.toml`.
 
 #### Cobertura de testes: 88%
-Medida em 06/12/2026 com `make test`: 141 testes passaram, com cobertura de 88% das linhas de `src/`. O CI exige no mínimo 80% (`--cov-fail-under=80`) e falha abaixo disso.
+Medida em 06/12/2026 com `make test`: 145 testes passaram, com cobertura de 88% das linhas de `src/`. O CI exige no mínimo 80% (`--cov-fail-under=80`) e falha abaixo disso.
 
 Os serviços externos são substituídos nos testes: MLflow roda em SQLite temporário; Chroma, o embedder e o Gemini são dublês em memória; o subprocess de inferência é simulado. Assim os testes não dependem de rede nem de chave de API. O que fica sem cobertura são, em sua maioria, os blocos `if __name__ == "__main__"` dos scripts.
 
-No CI, o modelo (`models/champion_v3.joblib`) e o `data/processed/features.csv` não estão disponíveis — não são versionados no git — e os 4 testes que dependem deles são pulados; localmente eles rodam. Em uma simulação do ambiente do CI, a cobertura ficou em 87%.
+O modelo (`models/champion_v3.joblib`) e o `data/processed/features.csv` não são versionados no git: o CI os gera com o pipeline DVC antes dos testes, então os testes de ponta a ponta também rodam lá.
 
 #### Ollama → Groq → Gemini 2.5 Flash
 O LLM do agente passou por duas migrações. Primeiro, Ollama foi descartado porque o Phi-3 Mini entrava em loop de raciocínio e travava o M1. O Groq com LLaMA 3.3 70B Versatile resolveu a estabilidade, mas o limite diário de 100k tokens esgotava rapidamente com o golden set de 25 perguntas, inviabilizando a avaliação RAGAS. A solução definitiva foi migrar para **Google Gemini 2.5 Flash**, que oferece limite mais generoso e integração nativa com os embeddings já utilizados no RAG (`models/gemini-embedding-001`), eliminando dependência de múltiplos provedores.
@@ -150,9 +150,9 @@ O agente utiliza a arquitetura **ReAct** (Reasoning + Acting) via LangChain, ope
 |---|---|
 | **Tipo** | Dados sintéticos (gerados para o desafio) |
 | **Versão** | enriched-v2 |
-| **Versionamento** | DVC |
+| **Versionamento** | Pipeline DVC (`dvc.yaml` + `dvc.lock`) |
 | **PII** | Ausente — dados sintéticos não contêm informações pessoais reais |
-| **Armazenamento** | Nunca commitado no Git; acessível via DVC remote |
+| **Armazenamento** | Não versionado no Git; gerado de forma determinística por `make pipeline` |
 
 ### 5.2 Features
 
