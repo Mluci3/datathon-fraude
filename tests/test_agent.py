@@ -57,6 +57,9 @@ class FakeClient:
             raise NotFoundError(f"Collection {name} does not exist.")
         return self.collections[name]
 
+    def heartbeat(self):
+        return 1
+
 
 SIMILARES = {
     "ids": [["TXN_000001", "TXN_000002"]],
@@ -181,6 +184,70 @@ def test_get_embedder_passa_chave_como_secret(monkeypatch):
     monkeypatch.setattr(rag_pipeline, "GoogleGenerativeAIEmbeddings", lambda **kw: capturado.update(kw) or "embedder")
     assert rag_pipeline.get_embedder() == "embedder"
     assert capturado["api_key"].get_secret_value() == "chave-de-teste"
+
+
+# ─────────────────────────────────────────────
+# linha de comando do RAG (status / index)
+# ─────────────────────────────────────────────
+
+@pytest.fixture
+def cli(monkeypatch):
+    client = FakeClient()
+    monkeypatch.setattr(rag_pipeline, "get_chroma_client", lambda: client)
+    monkeypatch.setattr(rag_pipeline, "get_embedder", lambda: FakeEmbedder())
+    monkeypatch.setattr(rag_pipeline.time, "sleep", lambda _s: None)
+    return client
+
+
+def test_cli_status_mostra_colecoes_ausentes(cli, capsys):
+    assert rag_pipeline.main(["status"]) == 0
+    saida = capsys.readouterr().out
+    assert "transactions" in saida and "ausente" in saida
+
+
+def test_cli_index_regras_e_kb(cli, capsys):
+    assert rag_pipeline.main(["index", "--only", "rules", "kb"]) == 0
+    contagens = rag_pipeline.collection_counts(cli)
+    assert contagens["fraud_rules"] == 10
+    assert contagens["knowledge_base"] > 0
+    assert contagens["transactions"] is None  # não pedida
+    assert "10 documentos" in capsys.readouterr().out
+
+
+def test_cli_index_transacoes_com_limite(cli, tmp_path, raw_transactions, monkeypatch):
+    caminho = tmp_path / "transactions.csv"
+    raw_transactions.to_csv(caminho, index=False)
+    original = rag_pipeline.index_transactions
+    monkeypatch.setattr(rag_pipeline, "index_transactions", lambda c, e, **kw: original(c, e, path=str(caminho), **kw))
+
+    assert rag_pipeline.main(["index", "--only", "transactions", "--limit", "30"]) == 0
+    assert rag_pipeline.collection_counts(cli)["transactions"] == 30
+
+
+def test_cli_index_completo_exige_confirmacao(cli, capsys):
+    assert rag_pipeline.main(["index"]) == 2
+    assert "--yes" in capsys.readouterr().err
+    assert rag_pipeline.collection_counts(cli) == {"transactions": None, "fraud_rules": None, "knowledge_base": None}
+
+
+def test_cli_chroma_fora_do_ar(monkeypatch, capsys):
+    class Offline(FakeClient):
+        def heartbeat(self):
+            raise ConnectionError("recusado")
+
+    monkeypatch.setattr(rag_pipeline, "get_chroma_client", lambda: Offline())
+    assert rag_pipeline.main(["status"]) == 1
+    assert "docker compose up -d" in capsys.readouterr().err
+
+
+def test_cli_chroma_fora_do_ar_no_construtor(monkeypatch, capsys):
+    # O chromadb.HttpClient real levanta ValueError já ao ser criado, sem servidor.
+    def sem_servidor():
+        raise ValueError("Could not connect to a Chroma server.")
+
+    monkeypatch.setattr(rag_pipeline, "get_chroma_client", sem_servidor)
+    assert rag_pipeline.main(["status"]) == 1
+    assert "docker compose up -d" in capsys.readouterr().err
 
 
 # ─────────────────────────────────────────────

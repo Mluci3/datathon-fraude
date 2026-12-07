@@ -214,6 +214,17 @@ docker compose up -d
 
 Verifica: `curl http://localhost:8001/api/v2/heartbeat`
 
+Na primeira vez (ou se o volume `chroma_data/` for apagado), indexe o RAG — exige `GOOGLE_API_KEY`:
+
+```bash
+make rag-status                              # documentos por coleção
+make rag-index ARGS="--only rules kb"        # regras de fraude + knowledge base (poucas chamadas)
+make rag-index ARGS="--limit 500"            # + amostra de 500 transações
+make rag-index ARGS="--yes"                  # tudo: ~200 chamadas de embedding, ~10 min
+```
+
+A indexação é só por linha de comando, sem endpoint HTTP: pelo custo e pela duração, expô-la na API abriria um vetor de abuso.
+
 ### 2. MLflow (Experiment Tracking)
 
 ```bash
@@ -411,7 +422,7 @@ datathon-fraude/
 - **PYTHONPATH:** sempre necessário `PYTHONPATH=src` para resolver imports internos
 - **M1 Mac:** SHAP causa segfault no processo principal — executa via subprocess isolado
 - **Gemini API:** modelo `gemini-2.5-flash` é pago por uso — monitorar consumo em [aistudio.google.com](https://aistudio.google.com)
-- **Chroma:** reindexar knowledge base se o Docker for reiniciado do zero via `src/agent/rag_pipeline.py`
+- **Chroma:** se o volume `chroma_data/` for apagado, reindexar com `make rag-index` (ver "Como Subir os Serviços")
 
 ---
 
