@@ -5,6 +5,22 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.6.0] — Dezembro/2026 — MLflow no Docker Compose, Chroma persistente e Langfuse opcional
+
+### Adicionado
+- Serviço `mlflow` no `docker-compose.yml` (porta 5001), com imagem própria em `docker/mlflow/Dockerfile` (MLflow 3.18.0, mesma versão do cliente; usuário não-root; healthcheck). Os artefatos são servidos pelo próprio servidor (`--serve-artifacts`, URIs `mlflow-artifacts:/...`). Imagem própria a partir do Docker Hub em vez da oficial no ghcr.io
+- Langfuse opcional: o `CallbackHandler` só é criado com `LANGFUSE_PUBLIC_KEY` e `LANGFUSE_SECRET_KEY`; sem elas o agente roda sem tracing, em vez de logar erro de autenticação a cada execução
+
+### Corrigido
+- Chroma não persistia o índice: o volume era montado em `/chroma/chroma`, mas o Chroma 1.x grava em `/data`; o índice ficava dentro do container e se perdia a cada recriação (por isso `chroma_data/` estava sempre vazio). Volume corrigido, imagem fixada em `chromadb/chroma:1.5.9` (era `latest`) e `chroma_data/` no `.gitignore`
+- Documentação: `PYTHONPATH=src` não é necessário (nenhum script usado no README importa `src`; o requisito real é rodar a partir da raiz); `explainer.py` não aceita `--transaction_id`; a `explain_prediction_tool` retorna importância **global** do XGBoost, não atribuição por transação, e não chama o `explainer.py`
+- README: `OPENAI_API_KEY` removida (nenhum código a usa; o RAGAS recebe o Gemini como LLM e embeddings); variáveis da API incluídas
+
+### Migração local (não versionada)
+- O `mlflow.db` local guardava caminhos absolutos de artefatos da pasta antiga do projeto. Foram reescritos para `mlflow-artifacts:/` e o schema migrado de 3.11 para 3.18 pelo servidor, com backup prévio. O champion v3 carregado pelo Model Registry tem predições idênticas às do `.joblib`
+
+---
+
 ## [1.5.0] — Dezembro/2026 — Reindexação do RAG e red team real
 
 ### Adicionado

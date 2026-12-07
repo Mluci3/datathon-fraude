@@ -432,12 +432,30 @@ def test_create_agent_monta_executor(monkeypatch):
 
     callback = BaseCallbackHandler()
     monkeypatch.setenv("GOOGLE_API_KEY", "chave-de-teste")
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-teste")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-teste")
     monkeypatch.setattr(react_agent, "CallbackHandler", lambda: callback)
     executor = react_agent.create_agent()
 
     assert executor.max_iterations == 10
     assert [t.name for t in executor.tools] == [t.name for t in tools.TOOLS]
     assert executor.callbacks == [callback]
+
+
+@pytest.mark.parametrize("publica,secreta", [(None, None), ("pk-teste", None), (None, "sk-teste")])
+def test_agente_sem_chaves_langfuse_roda_sem_tracing(publica, secreta, monkeypatch):
+    from src.agent import react_agent
+
+    for nome, valor in (("LANGFUSE_PUBLIC_KEY", publica), ("LANGFUSE_SECRET_KEY", secreta)):
+        if valor:
+            monkeypatch.setenv(nome, valor)
+        else:
+            monkeypatch.delenv(nome, raising=False)
+    monkeypatch.setattr(react_agent, "CallbackHandler", lambda: pytest.fail("não deveria criar o handler"))
+    monkeypatch.setenv("GOOGLE_API_KEY", "chave-de-teste")
+
+    assert react_agent.observability_callbacks() == []
+    assert react_agent.create_agent().callbacks == []
 
 
 def test_features_csv_tem_colunas_da_tool():

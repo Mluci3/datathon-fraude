@@ -161,15 +161,17 @@ Disponível via `src/models/explainer.py` usando importâncias nativas do XGBoos
 
 ### 7.2 Explicação por Predição
 
-A tool `explain_prediction_tool` do agente retorna as top-N features que mais contribuíram para o score de uma transação específica, usando `feature_importances_` XGBoost no processo principal.
+A tool `explain_prediction_tool` do agente roda a inferência num subprocess e retorna o score da transação, as 4 features de maior importância **global** do modelo (`feature_importances_` do XGBoost) e os valores dessas features na transação. A importância é a mesma para todas as transações: não é uma atribuição por transação. Para isso, ver 7.3.
 
 ### 7.3 SHAP
 
-SHAP causa **segfault** quando carregado dentro do processo do agente no M1 (conflito de memória com LangChain + XGBoost). A solução é execução via **subprocess isolado**. Para uso direto:
+A atribuição por transação (valores SHAP via `TreeExplainer`) está em `src/models/explainer.py`, fora do agente. O script explica duas transações de exemplo com o champion v3 carregado do Model Registry (precisa do MLflow no ar):
 
 ```bash
-PYTHONPATH=src python src/models/explainer.py --transaction_id <id>
+python src/models/explainer.py
 ```
+
+Para outra transação, a função `explain_prediction(transaction, model)` recebe o dicionário da transação e o modelo.
 
 ---
 
@@ -210,9 +212,7 @@ score = model.predict_proba(transaction_df)[:, 1]
 
 ### 9.3 Requisitos de Ambiente
 
-```bash
-PYTHONPATH=src  # obrigatório para resolução de imports internos
-```
+Python 3.11, dependências de `pyproject.toml` (`pip install -e ".[dev]"`) e comandos executados a partir da raiz do projeto.
 
 ---
 

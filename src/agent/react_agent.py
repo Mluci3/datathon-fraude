@@ -75,10 +75,9 @@ def create_agent() -> AgentExecutor:
     agent = create_tool_calling_agent(
         llm=llm,
         tools=TOOLS,
-        prompt=REACT_PROMPT, 
+        prompt=REACT_PROMPT,
     )
 
-    
     return AgentExecutor(
         agent=agent,
         tools=TOOLS,
@@ -86,9 +85,25 @@ def create_agent() -> AgentExecutor:
         max_iterations=10,
         max_execution_time=120,
         handle_parsing_errors=True,
-        callbacks=[CallbackHandler()],
-        
+        callbacks=observability_callbacks(),
     )
+
+
+def langfuse_configured() -> bool:
+    """Langfuse só é usado com as duas chaves no ambiente (LANGFUSE_PUBLIC_KEY e LANGFUSE_SECRET_KEY)."""
+    return bool(os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY"))
+
+
+def observability_callbacks() -> list:
+    """
+    Callbacks de observabilidade do agente. Sem as chaves do Langfuse, o agente roda sem
+    tracing — em vez de criar um cliente desabilitado que loga erro de autenticação a cada uso.
+    O destino (Langfuse Cloud ou self-hosted) vem de LANGFUSE_BASE_URL.
+    """
+    if not langfuse_configured():
+        logger.info("Langfuse não configurado: agente sem tracing.")
+        return []
+    return [CallbackHandler()]
 
 
 if __name__ == "__main__":

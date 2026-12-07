@@ -1,10 +1,30 @@
 services:
+  # Mesma versão do cliente chromadb do .venv. No Chroma 1.x os dados ficam em /data
+  # (persist_path do /config.yaml da imagem); montar outro caminho perde o índice ao recriar.
   chroma:
-    image: chromadb/chroma:latest
+    image: chromadb/chroma:1.5.9
     container_name: chroma
     ports:
       - "8001:8000"
     volumes:
-      - ./chroma_data:/chroma/chroma  # <--- ADICIONE ESTA LINHA
-    environment:
-      - IS_PERSISTENT=TRUE  
+      - ./chroma_data:/data
+    restart: unless-stopped
+
+  # MLflow Tracking Server + Model Registry, com os artefatos servidos pelo próprio servidor
+  # (URIs mlflow-artifacts:/...). Os dados ficam em ./mlruns (SQLite) e ./mlartifacts.
+  mlflow:
+    build: ./docker/mlflow
+    image: datathon-mlflow:3.18.0
+    container_name: mlflow
+    ports:
+      - "5001:5000"
+    volumes:
+      - ./mlruns:/mlflow/mlruns
+      - ./mlartifacts:/mlflow/mlartifacts
+    command:
+      - --host=0.0.0.0
+      - --port=5000
+      - --backend-store-uri=sqlite:////mlflow/mlruns/mlflow.db
+      - --artifacts-destination=/mlflow/mlartifacts
+      - --serve-artifacts
+    restart: unless-stopped
