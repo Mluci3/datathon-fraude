@@ -30,12 +30,12 @@ dependencies = [
     # mlflow
     "mlflow>=2.10.0",
 
-    # llm e agente — Gemini 2.5 Flash via LangChain 0.3
-    "langchain>=0.3.0",
-    "langchain-community>=0.3.0",
-    "langchain-core>=0.3.0",
-    "langchain-google-genai>=2.0.0",
-    "langchain-openai>=0.1.0",    # dependência interna do RAGAS
+    # llm e agente — Gemini 2.5 Flash via LangChain 0.3 (o código usa a API da 0.3; a 1.x removeu langchain.tools.Tool)
+    "langchain>=0.3.0,<0.4",
+    "langchain-community>=0.3.0,<0.4",
+    "langchain-core>=0.3.0,<0.4",
+    "langchain-google-genai>=2.0.0,<3",
+    "langchain-openai>=0.1.0,<0.4", # dependência interna do RAGAS
     "chromadb>=0.5.0",
 
     # api
