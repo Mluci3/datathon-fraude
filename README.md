@@ -34,11 +34,13 @@ Este projeto foi desenvolvido individualmente sem o enunciado formal da empresa 
 | AUC-ROC | 1.0000 |
 | Recall | 1.0000 |
 | Precision | 0.9756 |
-
-> AUC calculada sobre a probabilidade prevista (`predict_proba`). Versões anteriores desta documentação informavam 0.9997, valor obtido aplicando a AUC sobre a predição binária (0/1), o que a subestima. Recalculado em 06/12/2026 com `models/champion_v3.joblib` na mesma divisão de teste (20%, `random_state=42`, estratificada: 2.000 transações, 40 fraudes); precision, recall e F1 conferem com os valores documentados.
 | F1-Score | 0.9877 |
 
-### Avaliação do Agente (RAGAS — Run 3)
+> AUC calculada sobre a probabilidade prevista (`predict_proba`), no conjunto de teste (20%, `random_state=42`, estratificado: 2.000 transações, 40 fraudes). Versões anteriores desta documentação informavam 0.9997, valor obtido aplicando a AUC sobre a predição binária (0/1), o que a subestima. Os valores vêm de [`metrics/champion.json`](metrics/champion.json), gerado pelo pipeline e conferido no CI.
+
+### Avaliação do Agente (RAGAS — Run 3, abril/2026)
+
+> Medida em abril/2026, com LangChain 0.3 e antes dos guardrails, da API key e da migração para LangChain 1.x (ver [`docs/CHANGELOG.md`](docs/CHANGELOG.md)). Não foi reexecutada depois dessas mudanças. Resultados brutos em [`evaluation/ragas_results.json`](evaluation/ragas_results.json): 22 das 25 perguntas do golden set avaliadas.
 
 | Métrica | Valor | Status |
 |---|---|---|
@@ -57,7 +59,9 @@ Este projeto foi desenvolvido individualmente sem o enunciado formal da empresa 
 
 A indexação da knowledge base conceitual (Run 1→2) elevou o faithfulness; a correção do embedding (`gemini-embedding-001`), o aumento do timeout do subprocess e `max_iterations` (Run 2→3) resolveram os valores `NaN`. O gap restante vem de **3 das 25 amostras** ignoradas por timeout do subprocess de predição e da estrutura mais rica das respostas do agente frente ao ground truth sintético. **Próximos passos:** subir o timeout do subprocess (60→90s), pré-carregar o modelo em memória e enriquecer o golden set. (Detalhes em [`docs/SYSTEM_CARD.md`](docs/SYSTEM_CARD.md) seções 6.4–6.5.)
 
-### LLM-as-Judge (3 critérios)
+### LLM-as-Judge (3 critérios, abril/2026)
+
+8 perguntas representativas, julgadas pelo Gemini 2.5 Flash; mesma ressalva de data da avaliação RAGAS. Resultados em [`evaluation/llm_judge_results.json`](evaluation/llm_judge_results.json).
 
 | Critério | Nota |
 |---|---|
@@ -89,28 +93,36 @@ Documentação detalhada: [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md) · [`docs/S
 
 ## Arquitetura
 
+```mermaid
+flowchart LR
+    subgraph OFF["Pipeline DVC (offline, sem MLflow)"]
+        GEN["Gerador sintético<br/>10.000 transações, seed 42"] --> FEAT["Features<br/>validadas com Pandera"] --> TRAIN["Treino XGBoost"]
+        TRAIN --> JOB[("models/champion_v3.joblib<br/>metrics/champion.json")]
+    end
+
+    subgraph DOCKER["docker compose"]
+        MLF[("MLflow 3.18<br/>experimentos + Model Registry")]
+        CHR[("Chroma 1.5.9<br/>regras, knowledge base, transações")]
+    end
+
+    subgraph API["FastAPI :8000 — X-API-Key, rate limiting, CORS"]
+        PRED["POST /predict"]
+        MOD["GET /models"]
+        CHAT["POST /chat"] --> IG["InputGuardrail"] --> AG["Agente ReAct<br/>Gemini 2.5 Flash + 3 tools"] --> OG["OutputGuardrail<br/>Presidio"]
+    end
+
+    TRAIN -. "make train<br/>registra o run" .-> MLF
+    PRED --> JOB
+    MOD --> MLF
+    AG -- "explain_prediction_tool" --> JOB
+    AG -- "query_model_registry_tool" --> MLF
+    AG -- "query_transactions_tool" --> CHR
+    AG -. "traces (opcional)" .-> LF["Langfuse"]
 ```
-┌─────────────────────────────────────────────────────────┐
-│                    datathon-fraude                       │
-│                                                         │
-│  ┌──────────┐    ┌───────────┐    ┌──────────────────┐  │
-│  │ Pipeline │    │  MLflow   │    │  Agente ReAct    │  │
-│  │ de Dados │───▶│  Registry │◀───│  + 3 Tools       │  │
-│  │ (DVC)    │    │           │    │  (LangChain)     │  │
-│  └──────────┘    └───────────┘    └────────┬─────────┘  │
-│                                            │            │
-│  ┌──────────┐    ┌───────────┐    ┌────────▼─────────┐  │
-│  │ XGBoost  │    │  FastAPI  │    │  Gemini 2.5 Flash│  │
-│  │ Champion │◀───│  Endpoint │    │  (Google AI)     │  │
-│  │  v3      │    │           │    └──────────────────┘  │
-│  └──────────┘    └───────────┘                          │
-│                                                         │
-│  ┌──────────────────────────────────────────────────┐   │
-│  │  Guardrails: InputGuardrail + OutputGuardrail    │   │
-│  │  Observabilidade: Langfuse + Evidently           │   │
-│  └──────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────┘
-```
+
+- **Pipeline DVC:** gera dados, features e o modelo champion de forma determinística; não depende do MLflow. O registro no MLflow é um passo separado (`make train`).
+- **Inferência:** o XGBoost roda num subprocess isolado, adotado porque carregá-lo no processo da API causava segfault no Mac M1. A explicação da predição usa a importância global das features do modelo; o SHAP por transação fica no script `src/models/explainer.py`.
+- **Monitoramento e avaliação** rodam fora da API: drift com Evidently (`src/monitoring/drift.py`), RAGAS e LLM-as-Judge (`evaluation/`, que chamam o `/chat`).
 
 ### Fluxo do agente (ML Copilot)
 
@@ -155,7 +167,7 @@ cd datathon-fraude
 python -m venv .venv
 source .venv/bin/activate  # Linux/Mac
 
-# 3. Instale as dependências (".[dev]" inclui pytest, ruff, mypy, bandit e pip-audit)
+# 3. Instale as dependências (".[dev]" instala tudo: execução, pipeline, treino, avaliação e ferramentas de teste)
 pip install -e ".[dev]"
 
 # 4. Configure as variáveis de ambiente
@@ -167,6 +179,8 @@ make pipeline
 ```
 
 Os dados e o modelo não ficam no git: o pipeline (`dvc.yaml`) os gera a partir do código, de forma determinística (seed 42). O `dvc.lock` registra o hash de cada etapa, e o CI roda `make repro-check`, que refaz tudo do zero e falha se algum hash ou métrica divergir. O `models/champion_v3.joblib` gerado é idêntico ao registrado como `fraud-detector-champion` v3 no MLflow.
+
+As dependências do `pyproject.toml` são separadas por uso: o núcleo tem só o que a API e o agente usam em execução (é o que vai para a imagem Docker da API); os extras `pipeline` (DVC, Pandera), `ml` (PyTorch, SHAP) e `analysis` (Evidently, RAGAS, EDA) cobrem o resto, e `dev` inclui todos eles.
 
 | Comando | O que faz |
 |---|---|
@@ -194,7 +208,7 @@ CHROMA_PORT=8001
 # Langfuse (observabilidade — opcional)
 LANGFUSE_PUBLIC_KEY=your_langfuse_public_key
 LANGFUSE_SECRET_KEY=your_langfuse_secret_key
-LANGFUSE_BASE_URL=https://us.cloud.langfuse.com
+LANGFUSE_BASE_URL=https://cloud.langfuse.com   # ou https://us.cloud.langfuse.com, conforme a região da conta
 
 # Segurança da API (ver "Acesso à API")
 API_KEYS=troque_por_uma_chave_aleatoria
@@ -237,9 +251,20 @@ O índice fica em `./chroma_data` e sobrevive a reinícios e recriações do con
 
 ### 3. FastAPI (Serving do Agente)
 
+Localmente, com o ambiente virtual:
+
 ```bash
-uvicorn src.serving.app:app --port 8000
+make serve        # uvicorn src.serving.app:app --reload --port 8000
 ```
+
+Ou em container, junto com o Chroma e o MLflow (perfil opcional `api` do compose):
+
+```bash
+make pipeline                          # o modelo e os dados são montados no container, somente leitura
+docker compose --profile api up -d --build
+```
+
+A imagem ([`docker/api/Dockerfile`](docker/api/Dockerfile)) leva só as dependências de execução, roda com usuário sem privilégios e não contém segredos nem dados: as variáveis vêm do `.env` (via `env_file`) e os endereços do Chroma e do MLflow apontam para a rede do compose.
 
 Verifica: `curl http://localhost:8000/health`  
 Swagger: [http://localhost:8000/docs](http://localhost:8000/docs)
@@ -293,19 +318,22 @@ curl -X POST http://localhost:8000/predict \
 ### Treino do Modelo
 
 ```bash
-python src/models/train.py
+make pipeline     # gera o champion sem MLflow (pipeline DVC)
+make train        # treina e registra o run no MLflow (precisa do servidor)
 ```
 
 ### Avaliação RAGAS
 
 ```bash
-# Requer todos os 3 serviços no ar
+# Requer a API, o Chroma e o MLflow no ar. Envia a API key de EVAL_API_KEY
+# (ou a primeira de API_KEYS no .env) no header X-API-Key.
 python evaluation/ragas_eval.py
 ```
 
 ### LLM-as-Judge
 
 ```bash
+# Mesmos requisitos e mesma API key da avaliação RAGAS.
 python evaluation/llm_judge.py
 ```
 
@@ -319,13 +347,14 @@ python src/monitoring/drift.py
 
 ```bash
 python notebooks/run_eda.py
-# Relatório: notebooks/eda_report.html
+# Gráficos em docs/eda_*.png; relatório em notebooks/eda_report.html
 ```
 
 ### Testes
 
 ```bash
-pytest tests/ -v --cov=src
+make test         # pytest com cobertura (mínimo de 80%, o mesmo do CI)
+make check        # lint, tipos, bandit, pip-audit e testes
 ```
 
 ---
@@ -334,56 +363,58 @@ pytest tests/ -v --cov=src
 
 ```
 datathon-fraude/
-├── .github/workflows/ci.yml     # CI/CD GitHub Actions
+├── .github/workflows/ci.yml     # CI: reprodutibilidade (DVC), lint, tipos, bandit, pip-audit, testes
 ├── configs/
-│   └── model_config.yaml        # Hiperparâmetros e critérios de promoção
+│   └── model_config.yaml        # Registro dos hiperparâmetros e critérios de promoção (documentação; não é lido pelo código)
 ├── data/
-│   ├── golden_set/              # 25 pares para avaliação RAGAS
-│   ├── knowledge_base/          # Base conceitual do domínio de fraude
+│   ├── golden_set/              # 25 pares pergunta/resposta para a avaliação RAGAS
+│   ├── knowledge_base/          # 11 documentos conceituais do domínio de fraude (RAG)
 │   ├── processed/               # Features (gerado por `make pipeline`)
 │   └── raw/                     # Transações sintéticas (gerado por `make pipeline`)
-├── docs/
-│   ├── BENCHMARK.md             # Comparativo 3 configurações de LLM
-│   ├── CHANGELOG.md             # Histórico de versões
-│   ├── DATATHON_GAPS_E_DECISOES_v3.md  # Decisões arquiteturais formais
-│   ├── LGPD_PLAN.md             # Plano de conformidade LGPD
-│   ├── MODEL_CARD.md            # Especificação do modelo champion
-│   ├── OWASP_MAPPING.md         # Mapeamento OWASP Top 10 LLM
-│   ├── RED_TEAM_REPORT.md       # 5 cenários de adversarial testing
-│   └── SYSTEM_CARD.md           # Descrição completa do sistema
+├── docker/
+│   ├── api/Dockerfile           # Imagem da API (perfil `api` do compose)
+│   └── mlflow/Dockerfile        # Servidor MLflow 3.18
+├── docker-compose.yml           # Chroma + MLflow (+ API no perfil `api`)
+├── docs/                        # Documentação de governança (ver tabela abaixo) e gráficos da EDA
+├── dvc.yaml / dvc.lock          # Pipeline reproduzível: generate → features → train
 ├── evaluation/
 │   ├── ragas_eval.py            # Avaliação RAGAS (4 métricas)
 │   ├── llm_judge.py             # LLM-as-Judge (3 critérios)
-│   └── drift_results.json       # Resultados de drift detection
+│   └── *_results.json, *.csv    # Resultados registrados (abril/2026) e relatório de drift
+├── metrics/champion.json        # Métricas do champion geradas pelo pipeline
 ├── models/
 │   └── champion_v3.joblib       # Modelo champion (gerado por `make pipeline`)
 ├── notebooks/
-│   ├── run_eda.py               # Script EDA
-│   └── eda_report.html          # Relatório EDA gerado
+│   ├── 01_eda.ipynb             # EDA em notebook
+│   ├── run_eda.py               # EDA em script (gera docs/eda_*.png e o relatório)
+│   └── eda_report.html          # Relatório da EDA
 ├── src/
 │   ├── agent/
-│   │   ├── react_agent.py       # Agente Gemini 2.5 Flash
-│   │   ├── tools.py             # 3 tools customizadas
-│   │   └── rag_pipeline.py      # Chroma + Gemini Embeddings
+│   │   ├── react_agent.py       # Agente ReAct (LangChain + Gemini 2.5 Flash, Langfuse opcional)
+│   │   ├── tools.py             # 3 tools, com entrada validada por schema
+│   │   └── rag_pipeline.py      # Chroma + Gemini Embeddings; CLI de indexação
 │   ├── data/
 │   │   └── synthetic_generator.py
 │   ├── features/
-│   │   └── feature_engineering.py
+│   │   └── feature_engineering.py   # Features + validação com Pandera
+│   ├── guardrails/
+│   │   ├── input_guardrail.py   # Prompt injection, extração de prompt, context stuffing
+│   │   ├── output_guardrail.py  # PII (Presidio), chaves e caminhos internos, score fora de [0, 1]
+│   │   └── tool_schemas.py      # Schemas Pydantic das entradas das tools
 │   ├── models/
-│   │   ├── train.py             # Pipeline de treino XGBoost
+│   │   ├── train.py             # Treino do XGBoost champion (pipeline e MLflow)
 │   │   ├── baseline_mlp.py      # MLP PyTorch challenger
-│   │   ├── registry.py          # MLflow Model Registry
-│   │   └── explainer.py         # SHAP explicabilidade
+│   │   ├── registry.py          # Registro no MLflow Model Registry
+│   │   └── explainer.py         # Explicação SHAP por transação (script)
 │   ├── monitoring/
-│   │   └── drift.py             # Drift detection Evidently
-│   ├── security/
-│   │   └── __init__.py          # Guardrails (implementados em app.py)
+│   │   └── drift.py             # Drift: PSI por feature + Evidently
 │   └── serving/
-│       ├── app.py               # FastAPI + Guardrails
-│       └── Dockerfile
-└── tests/
-    ├── test_api.py              # Testes de endpoint
-    └── test_features.py         # Testes de feature engineering
+│       ├── app.py               # FastAPI: /health, /chat, /predict, /models, /ui
+│       ├── security.py          # API key, rate limiting, CORS
+│       └── static/copilot_ui.html   # Interface web do ML Copilot
+├── tests/                       # pytest: API, segurança, guardrails, agente, dados, modelos, drift
+├── Makefile                     # Atalhos: pipeline, train, serve, rag-*, test, check
+└── pyproject.toml               # Dependências (núcleo de execução + extras)
 ```
 
 ---
@@ -395,7 +426,7 @@ datathon-fraude/
 | [SYSTEM_CARD](docs/SYSTEM_CARD.md) | Arquitetura, decisões técnicas, limitações |
 | [MODEL_CARD](docs/MODEL_CARD.md) | Métricas, features, fairness, rastreabilidade |
 | [OWASP_MAPPING](docs/OWASP_MAPPING.md) | 5 ameaças LLM mapeadas com mitigações |
-| [RED_TEAM_REPORT](docs/RED_TEAM_REPORT.md) | 5 cenários adversariais testados |
+| [RED_TEAM_REPORT](docs/RED_TEAM_REPORT.md) | 6 cenários adversariais, com testes automatizados e execução contra o `/chat` real |
 | [LGPD_PLAN](docs/LGPD_PLAN.md) | Conformidade LGPD — 10 princípios do Art. 6º |
 | [BENCHMARK](docs/BENCHMARK.md) | Comparativo Ollama → Groq → Gemini |
 | [GAPS_E_DECISOES](docs/DATATHON_GAPS_E_DECISOES_v3.md) | Decisões formais sob incerteza |
@@ -408,7 +439,7 @@ datathon-fraude/
 | Ferramenta | URL | O que monitora |
 |---|---|---|
 | MLflow | http://localhost:5001 | Experimentos, métricas, Model Registry |
-| Langfuse | https://us.cloud.langfuse.com | Traces do agente, tool calls, latência |
+| Langfuse | URL de `LANGFUSE_BASE_URL` (opcional) | Traces do agente, tool calls, latência |
 | Evidently | `evaluation/drift_report_*.html` | PSI por feature, drift detection |
 | Swagger | http://localhost:8000/docs | Endpoints da API |
 
@@ -417,8 +448,8 @@ datathon-fraude/
 ## Notas de Desenvolvimento
 
 - **Diretório:** rode os comandos a partir da raiz do projeto (imports `src.…` e caminhos relativos como `data/` e `models/`)
-- **M1 Mac:** SHAP causa segfault no processo principal — executa via subprocess isolado
-- **Gemini API:** modelo `gemini-2.5-flash` é pago por uso — monitorar consumo em [aistudio.google.com](https://aistudio.google.com)
+- **macOS (M1):** a inferência do XGBoost roda em subprocess isolado porque, no processo da API, causava segfault. Nos testes, treinar o XGBoost depois de importar o PyTorch também causa segfault (conflito de OpenMP); por isso usam `OMP_NUM_THREADS=1`
+- **Gemini API:** o agente, a indexação do RAG e as avaliações consomem a cota da `GOOGLE_API_KEY` — acompanhar em [aistudio.google.com](https://aistudio.google.com)
 - **Chroma:** se a pasta `chroma_data/` for apagada, reindexar com `make rag-index` (ver "Como Subir os Serviços")
 
 ---

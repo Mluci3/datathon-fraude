@@ -67,7 +67,7 @@ O sistema opera como um **ML Copilot** — um assistente conversacional para ana
 | **Observabilidade** | Langfuse (telemetria LLMOps) + Evidently (drift detection) |
 | **Segurança** | Guardrails customizados, Presidio (PII) |
 | **Qualidade de código** | ruff, mypy, bandit, pytest, GitHub Actions |
-| **Infraestrutura** | Docker + docker-compose, Makefile |
+| **Infraestrutura** | docker-compose (Chroma, MLflow e, no perfil `api`, a própria API), Makefile |
 
 ---
 
@@ -98,8 +98,8 @@ O sistema opera como um **ML Copilot** — um assistente conversacional para ana
 #### Linha de comprimento: 88 → 150 caracteres
 O padrão `ruff` foi configurado com `line-length = 150` (em vez do default 88) para acomodar strings de regras de negócio e mensagens de log do domínio de fraude que excedem 88 caracteres sem quebra semântica natural. A configuração está em `pyproject.toml`.
 
-#### Cobertura de testes: 88%
-Medida em 06/12/2026 com `make test`: 145 testes passaram, com cobertura de 88% das linhas de `src/`. O CI exige no mínimo 80% (`--cov-fail-under=80`) e falha abaixo disso.
+#### Cobertura de testes: 91%
+Medida em 07/12/2026 com `pytest --cov=src`: 183 testes passaram, com cobertura de 90,62% das linhas de `src/` (mesmo resultado no CI). O CI exige no mínimo 80% (`--cov-fail-under=80`) e falha abaixo disso.
 
 Os serviços externos são substituídos nos testes: MLflow roda em SQLite temporário; Chroma, o embedder e o Gemini são dublês em memória; o subprocess de inferência é simulado. Assim os testes não dependem de rede nem de chave de API. O que fica sem cobertura são, em sua maioria, os blocos `if __name__ == "__main__"` dos scripts.
 
@@ -337,7 +337,7 @@ A primeira execução expôs um defeito (HTTP 500 com a saída em blocos do Gemi
 | Type check | mypy |
 | Security scan | bandit (`make security`) |
 | Dependências | pip-audit (`make audit`), com lista de risco aceito justificada |
-| Testes | pytest (cobertura: 88%, mínimo de 80% exigido no CI) |
+| Testes | pytest (183 testes, cobertura de 91%, mínimo de 80% exigido no CI) |
 | Pipeline | GitHub Actions: lint → tipos → bandit → pip-audit → testes; qualquer etapa com falha reprova o build |
 | Pre-commit | .pre-commit-config.yaml |
 
@@ -345,7 +345,7 @@ A primeira execução expôs um defeito (HTTP 500 com a saída em blocos do Gemi
 
 ## 11. Decisões de Gap do Enunciado
 
-Este projeto foi desenvolvido com ausência parcial do enunciado formal da empresa convidada. As decisões tomadas para suprir os gaps estão detalhadas no documento `docs/DATATHON_GAPS_E_DECISOES.md`, que registra formalmente cada escolha arquitetural realizada sob incerteza, com justificativa técnica e de negócio.
+Este projeto foi desenvolvido com ausência parcial do enunciado formal da empresa convidada. As decisões tomadas para suprir os gaps estão detalhadas no documento [`docs/DATATHON_GAPS_E_DECISOES_v3.md`](DATATHON_GAPS_E_DECISOES_v3.md), que registra formalmente cada escolha arquitetural realizada sob incerteza, com justificativa técnica e de negócio.
 
 As principais decisões de gap que impactam este System Card:
 

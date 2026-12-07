@@ -2,9 +2,9 @@ name: Datathon CI
 
 on:
   push:
-    paths: ['src/**', 'tests/**', 'evaluation/**', 'pyproject.toml', 'Makefile', 'dvc.yaml', 'dvc.lock', 'metrics/**', '.github/workflows/**']
+    paths: ['src/**', 'tests/**', 'evaluation/**', 'pyproject.toml', 'Makefile', 'dvc.yaml', 'dvc.lock', 'metrics/**', 'docker/**', '.dockerignore', 'docker-compose.yml', '.github/workflows/**']
   pull_request:
-    paths: ['src/**', 'tests/**', 'evaluation/**', 'pyproject.toml', 'Makefile', 'dvc.yaml', 'dvc.lock', 'metrics/**', '.github/workflows/**']
+    paths: ['src/**', 'tests/**', 'evaluation/**', 'pyproject.toml', 'Makefile', 'dvc.yaml', 'dvc.lock', 'metrics/**', 'docker/**', '.dockerignore', 'docker-compose.yml', '.github/workflows/**']
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -63,3 +63,26 @@ jobs:
         with:
           name: coverage
           path: coverage.xml
+
+  # Constrói a imagem da API e confere que ela sobe e responde no /health.
+  # Sem modelo, dados nem segredos: o /health é público e não depende deles.
+  api-image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build da imagem da API
+        run: docker build -f docker/api/Dockerfile -t datathon-api:ci .
+
+      - name: Smoke test do /health
+        run: |
+          docker run -d --name api -p 8000:8000 -e API_KEYS=chave-de-ci datathon-api:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8000/health; then exit 0; fi
+            sleep 2
+          done
+          docker logs api
+          exit 1

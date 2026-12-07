@@ -72,6 +72,8 @@ provider: google-ai (gemini api)
 framework: create_tool_calling_agent (langchain-google-genai>=2.0.0)
 ```
 
+> Configuração usada no benchmark (abril/2026). No código atual: `max_iterations: 10`, `langchain-google-genai` 4.x com LangChain 1.x, e sem `temperature` — o `gemini-2.5-flash` ignora o parâmetro, então as respostas não são determinísticas (ver CHANGELOG).
+
 | Métrica | Resultado |
 |---|---|
 | Tempo de resposta | ~20–40s |
@@ -102,8 +104,8 @@ framework: create_tool_calling_agent (langchain-google-genai>=2.0.0)
 | Custo | Gratuito | Gratuito | Pago por uso |
 | **Seleção** | Descartada | Superada | **Produção** |
 
-**Config C (Gemini 2.5 Flash, temperature=0.0)** foi selecionada para produção por:
+**Config C (Gemini 2.5 Flash)** foi selecionada para produção por:
 - Estabilidade operacional comprovada
-- Qualidade de análise máxima com respostas determinísticas
+- Qualidade de análise superior às demais configurações testadas
 - Viabilidade para execução completa da avaliação RAGAS sem restrição de tokens
 - Integração nativa com o stack de embeddings Google já adotado no RAG pipeline

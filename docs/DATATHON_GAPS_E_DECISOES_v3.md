@@ -112,7 +112,7 @@ Essas informações, embora parciais e não formalizadas no enunciado oficial, f
 ### 4.4 Decisão sobre o Modelo Baseline: Champion-Challenger
 
 **Decisão:** Implementação de dois modelos registrados no MLflow Model Registry:
-- **XGBoost champion v3** — AUC 0.9997, Recall 1.0, F1 0.9877, Precision 0.9756 (Production)
+- **XGBoost champion v3** — AUC 0.9997, Recall 1.0, F1 0.9877, Precision 0.9756 (Production). *Nota de 12/2026: AUC recalculada sobre a probabilidade = 1.0000; o 0.9997 foi calculado sobre a predição 0/1 (ver MODEL_CARD, seção 4.1).*
 - **MLP PyTorch challenger v1** — AUC 0.9903, Recall 1.0 (Staging)
 
 **Justificativa do champion:** XGBoost foi escolhido sobre MLP por melhor equilíbrio entre Precision e Recall — o MLP atingiu Recall 1.0 mas com Precision 0.51 (F1 0.68), indicando classificação indiscriminada. A decisão de priorizar Recall sobre Precision é explícita: o custo de uma fraude não detectada supera o custo de um falso alarme.

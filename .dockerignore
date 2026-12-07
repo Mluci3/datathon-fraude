@@ -1,0 +1,8 @@
+# Contexto de build da API (docker/api/Dockerfile): só entra o que a imagem usa.
+# Lista de permissão — segredos (.env), dados, modelos, .venv e .git ficam de fora.
+*
+!pyproject.toml
+!src/
+**/__pycache__
+**/*.egg-info
+**/.DS_Store

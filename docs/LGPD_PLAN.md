@@ -32,7 +32,7 @@ O escopo cobre:
 | **Versionamento** | DVC — dataset `enriched-v2` |
 | **Armazenamento** | DVC remote — nunca commitado no Git |
 
-> **Conformidade nativa:** por se tratar de dados inteiramente sintéticos, o dataset de treinamento não está sujeito aos requisitos de consentimento, minimização e direitos dos titulares da LGPD. Esta é uma decisão arquitetural documentada no `DATATHON_GAPS_E_DECISOES.md`.
+> **Conformidade nativa:** por se tratar de dados inteiramente sintéticos, o dataset de treinamento não está sujeito aos requisitos de consentimento, minimização e direitos dos titulares da LGPD. Esta é uma decisão arquitetural documentada no [`DATATHON_GAPS_E_DECISOES_v3.md`](DATATHON_GAPS_E_DECISOES_v3.md).
 
 ### 2.2 Dados em Inferência
 

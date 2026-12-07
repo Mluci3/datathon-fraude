@@ -92,7 +92,7 @@ As features foram derivadas de dados brutos de transações. As transformações
 
 O threshold padrão de classificação é **0.5**. A escolha de otimizar para Recall 1.0 (em vez de maximizar F1 ou Precision) é uma decisão de negócio explícita: no contexto de prevenção a fraudes, o custo de um **falso negativo** (fraude não detectada = prejuízo financeiro real) é significativamente maior que o custo de um **falso positivo** (transação legítima bloqueada = atrito com o cliente, reversível).
 
-Esta decisão está registrada no `DATATHON_GAPS_E_DECISOES.md` como escolha de critério de negócio sob gap do enunciado.
+Esta decisão está registrada no [`DATATHON_GAPS_E_DECISOES_v3.md`](DATATHON_GAPS_E_DECISOES_v3.md) como escolha de critério de negócio sob gap do enunciado.
 
 ### 4.3 Comparação com Baseline
 
@@ -102,10 +102,10 @@ Esta decisão está registrada no `DATATHON_GAPS_E_DECISOES.md` como escolha de 
 | mlp-challenger-v2 | 0.9903 | 0.5128 | 1.0000 | 0.6780 | — | Challenger |
 | xgboost-champion | 0.9870 | 0.9512 | 0.9750 | 0.9630 | 9723e431e03e48c0bcdf48541ebb70b0 | Superado |
 | xgboost-champion-v2 (dataset base) | 0.9622 | 0.9737 | 0.9250 | 0.9487 | 8ba5fa1325e8437c8d2e9ad59a5b17e7 | Superado |
-
-> Os valores de AUC-ROC desta tabela foram registrados no MLflow pelos scripts de treino da época, que calculavam a AUC sobre a predição binária (0/1) — por isso o `mlp-challenger` aparece com exatamente 0.5000. Os scripts foram corrigidos para usar a probabilidade; os modelos desta tabela ainda não foram reavaliados.
 | xgboost-champion-v2 (enriched) | 0.9997 | 0.9756 | 1.0000 | 0.9877 | 8ba5fa1325e8437c8d2e9ad59a5b17e7 | Superado |
-| **xgboost-champion-v3 (enriched-v2)** | **0.9997** | **0.9756** | **1.0000** | **0.9877** | **fe09a6fca4ef499f86ba57cda879d8fe** | **Production** |
+| **xgboost-champion-v3 (enriched-v2)** | **1.0000** | **0.9756** | **1.0000** | **0.9877** | **fe09a6fca4ef499f86ba57cda879d8fe** | **Production** |
+
+> Exceto o champion v3, os valores de AUC-ROC desta tabela foram registrados no MLflow pelos scripts de treino da época, que calculavam a AUC sobre a predição binária (0/1) — por isso o `mlp-challenger` aparece com exatamente 0.5000. Os scripts foram corrigidos para usar a probabilidade; só o champion v3 foi reavaliado (seção 4.1). No MLflow, a métrica `auc` do run do v3 mantém o valor original (0.9997) como histórico; a tag `auc` da versão 3 no Model Registry foi atualizada para 1.0000, com a tag `auc_nota` explicando a mudança.
 
 ---
 
