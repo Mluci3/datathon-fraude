@@ -27,10 +27,10 @@ O escopo cobre:
 | Atributo | Valor |
 |---|---|
 | **Origem** | Dados sintéticos gerados para o Datathon Fase 05 |
-| **Contém PII?** | Não — dataset sintético sem informações pessoais reais |
-| **Titulares de dados** | Não aplicável — não há pessoas físicas identificáveis |
+| **Contém dados pessoais?** | Não há dados pessoais reais nem identificadores diretos (nome, CPF, e-mail, telefone). Há pseudônimos fictícios (`customer_id`, `device_id`, `terminal_id`) e quasi-identificadores (cidade, horário, saldo, distância de casa). Com dados reais, esses campos seriam dados pessoais: dado pseudonimizado continua sendo dado pessoal; só o anonimizado deixa de ser (Art. 12) |
+| **Titulares de dados** | Não aplicável — os clientes do dataset são fictícios |
 | **Versionamento** | DVC — dataset `enriched-v2` |
-| **Armazenamento** | DVC remote — nunca commitado no Git |
+| **Armazenamento** | Não versionado no Git; gerado de forma determinística pelo pipeline DVC (`make pipeline`), sem DVC remote |
 
 > **Conformidade nativa:** por se tratar de dados inteiramente sintéticos, o dataset de treinamento não está sujeito aos requisitos de consentimento, minimização e direitos dos titulares da LGPD. Esta é uma decisão arquitetural documentada no [`DATATHON_GAPS_E_DECISOES_v3.md`](DATATHON_GAPS_E_DECISOES_v3.md).
 
@@ -44,7 +44,7 @@ Em um cenário de produção real, o sistema processaria dados de transações f
 |---|---|---|
 | Langfuse | Traces do agente, inputs/outputs das tools | Potencial — ver Seção 5 |
 | MLflow | Parâmetros, métricas, artefatos de modelos | Não |
-| Logs FastAPI | Timestamps, status HTTP, primeiros 100 chars da query | Potencial — ver Seção 5 |
+| Logs FastAPI | Timestamps, status HTTP, tamanho da mensagem e da resposta, mensagens de erro | Baixo — o conteúdo da mensagem não é logado; mensagens de erro podem conter trechos (ver Seção 5) |
 
 ---
 
@@ -86,7 +86,7 @@ O sistema fornece explicabilidade das decisões via `explain_prediction_tool` �
 Medidas técnicas implementadas:
 - `OutputGuardrail` com Presidio para remoção de PII em outputs do agente
 - Guardrails de input para prevenção de extração de dados
-- Logs sem dados de transação — apenas IDs anonimizados e scores
+- Logs da API sem o conteúdo das mensagens: registram só tamanhos, status e erros
 
 ### 4.8 Prevenção (Art. 6º, VIII)
 O sistema foi projetado para minimizar riscos de dano ao titular — o agente não toma decisões autônomas de bloqueio, toda ação requer revisão humana.
@@ -108,7 +108,7 @@ Logs do FastAPI e traces do Langfuse podem capturar inputs do usuário que conte
 
 | Camada | Mitigação |
 |---|---|
-| **FastAPI logs** | Limitado aos primeiros 100 caracteres da query — reduz exposição |
+| **FastAPI logs** | Registram só o tamanho da mensagem e da resposta, não o conteúdo |
 | **OutputGuardrail** | Presidio remove CPF, e-mail, telefone e número de conta de todos os outputs |
 | **MLflow** | Armazena apenas métricas, parâmetros e artefatos — sem dados de transação |
 | **Langfuse** | Traces armazenam inputs/outputs — em produção real, configurar mascaramento de PII via SDK |
@@ -121,6 +121,8 @@ Logs do FastAPI e traces do Langfuse podem capturar inputs do usuário que conte
 | Traces Langfuse | 30 dias | Mínimo para auditoria de decisões do agente |
 | Artefatos MLflow | Indefinido | Rastreabilidade de modelos em produção |
 | Dataset DVC | Enquanto modelo ativo | Necessário para reprodutibilidade |
+
+> Política definida para um cenário de produção. No projeto não há rotação automatizada: os logs da API vão para a saída padrão e os traces do Langfuse seguem a retenção do plano da conta.
 
 ---
 
@@ -179,7 +181,8 @@ Para fins acadêmicos deste projeto, a autora assume o papel de encarregada de d
 | Sem RIPD (Relatório de Impacto) | Elaborar RIPD conforme Art. 38 antes de deploy em produção |
 | Transferência internacional não formalizada | Firmar cláusulas contratuais padrão com Google e Langfuse |
 | Sem canal formal para exercício de direitos | Implementar endpoint dedicado para requisições de titulares |
-| Logs FastAPI sem mascaramento automático | Implementar middleware de anonimização de PII nos logs |
+| Mensagens de erro logadas sem mascaramento | Passar as exceções pelo mesmo mascaramento do OutputGuardrail antes de logar |
+| Retenção não automatizada | Configurar rotação de logs e a retenção de traces no Langfuse conforme a Seção 5.3 |
 
 ---
 

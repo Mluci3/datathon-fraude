@@ -42,7 +42,7 @@ Dado o vetor de features de uma transação financeira, o modelo retorna:
 | **Dataset** | enriched-v2 |
 | **Tipo** | Dados sintéticos — gerados para o desafio Datathon Fase 05 |
 | **Versionamento** | Pipeline DVC (`dvc.yaml`); hashes de dados e modelo no `dvc.lock` |
-| **PII** | Ausente — dataset sintético sem informações pessoais reais |
+| **PII** | Sem dados pessoais reais (dataset sintético) e sem identificadores diretos (nome, CPF, e-mail, telefone). Há pseudônimos (`customer_id`, `device_id`, `terminal_id`) e quasi-identificadores (cidade, horário, saldo), que com dados reais seriam dados pessoais pela LGPD — ver [LGPD_PLAN](LGPD_PLAN.md), seção 2 |
 | **Armazenamento** | Não versionado no Git nem em DVC remote: gerado de forma determinística por `make pipeline` (seed 42) |
 
 ### 2.1 Características do Dataset

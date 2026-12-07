@@ -153,7 +153,7 @@ O agente utiliza a arquitetura **ReAct** (Reasoning + Acting) via LangChain, ope
 | **Tipo** | Dados sintéticos (gerados para o desafio) |
 | **Versão** | enriched-v2 |
 | **Versionamento** | Pipeline DVC (`dvc.yaml` + `dvc.lock`) |
-| **PII** | Ausente — dados sintéticos não contêm informações pessoais reais |
+| **PII** | Sem dados pessoais reais (dataset sintético) e sem identificadores diretos (nome, CPF, e-mail, telefone). Há pseudônimos (`customer_id`, `device_id`, `terminal_id`) e quasi-identificadores (cidade, horário, saldo), que com dados reais seriam dados pessoais pela LGPD — ver [LGPD_PLAN](LGPD_PLAN.md), seção 2 |
 | **Armazenamento** | Não versionado no Git; gerado de forma determinística por `make pipeline` |
 
 ### 5.2 Features
@@ -235,7 +235,7 @@ Limitações: não há validação de tópico (perguntas fora do domínio de fra
 
 `src/guardrails/output_guardrail.py`, aplicado à resposta final do agente e aos `contexts` retornados pelo `/chat`:
 
-- Presidio (`PatternRecognizer`, sem modelo spaCy) para mascarar CPF, CNPJ, e-mail, telefone, conta e agência; se o Presidio não estiver instalado, cai para os mesmos padrões em regex puro
+- Presidio (`PatternRecognizer`, sem modelo spaCy) para mascarar CPF, CNPJ, e-mail, telefone, conta e agência; se o Presidio não estiver instalado, cai para os mesmos padrões em regex puro. O dataset não tem esses campos: a proteção existe para o texto livre que o analista digita (e que o agente pode repetir) e para o cenário com dados reais
 - Máscara `[INTERNO]` para chaves de API e tokens, URIs do MLflow (`runs:/`, `models:/`, `mlflow-artifacts:/`), URLs de `localhost` e caminhos absolutos ou de artefatos de modelo
 - Verificação de range: score fora de [0, 1] gera um aviso no início da resposta
 - Disclaimer determinístico adicionado a toda resposta que não o contenha
@@ -293,9 +293,9 @@ A primeira execução expôs um defeito (HTTP 500 com a saída em blocos do Gemi
 
 ### 8.1 LGPD
 
-- Dados de treino são sintéticos — conformidade nativa com LGPD por ausência de dados pessoais reais
-- Logs de predição armazenam apenas IDs de transação anonimizados e scores, nunca dados de titular
-- Retenção de logs: 30 dias
+- Dados de treino são sintéticos — sem dados pessoais reais. Os IDs de cliente, dispositivo e terminal são pseudônimos fictícios
+- Os logs da API registram só o tamanho da mensagem e da resposta, status e erros — não o conteúdo das mensagens, IDs de transação ou scores
+- Retenção de logs: política de 30 dias definida para produção (`docs/LGPD_PLAN.md`, seção 5.3); não há rotação configurada no projeto
 - Base legal para processamento: interesse legítimo na prevenção a fraudes (Art. 7º, IX, LGPD)
 - Plano completo documentado em `docs/LGPD_PLAN.md`
 
