@@ -111,11 +111,13 @@ O LLM do agente passou por duas migrações. Primeiro, Ollama foi descartado por
 #### joblib vs. MLflow diretamente no agente
 O modelo é carregado via `joblib` no agente (e não diretamente via `mlflow.pyfunc.load_model`) para reduzir a latência de cold start. O artefato joblib é registrado e versionado no MLflow Model Registry como artefato associado ao run, mantendo rastreabilidade sem penalidade de latência.
 
-#### PYTHONPATH
-O projeto requer `PYTHONPATH=src` explícito para resolução de imports internos. Esta configuração está documentada no `Makefile`, no `docker-compose.yml` e no `README.md`.
+#### Diretório de execução
+Os comandos rodam a partir da raiz do projeto: a API e os testes importam `src.…` a partir dela, e os scripts usam caminhos relativos (`data/`, `models/`). Não é preciso configurar `PYTHONPATH`.
 
 #### SHAP: disponível via `explainer.py`, não no agente
-SHAP causa **segfault** quando carregado dentro do processo do agente no ambiente M1 (conflito de memória entre a biblioteca `shap`, XGBoost e o runtime do LangChain). A solução adotada foi isolar a execução via **subprocess**: o agente chama `explainer.py` em processo separado e captura o output. Para uso direto: `PYTHONPATH=src python src/models/explainer.py`. A tool `explain_prediction_tool` usa `feature_importances_` nativo do XGBoost como fallback no processo principal.
+A explicação por transação com SHAP está em `src/models/explainer.py`: `python src/models/explainer.py` explica duas transações de exemplo com o champion v3 carregado do Model Registry (precisa do MLflow no ar).
+
+O agente não usa SHAP. A `explain_prediction_tool` roda a inferência num **subprocess** e retorna o score, as 4 features de maior importância **global** do XGBoost (`feature_importances_`) e os valores dessas features na transação — não é uma atribuição por transação. O subprocess isola a inferência do processo da API; a motivação registrada foi um segfault no M1. Causa confirmada em 06/12/2026 para um caso relacionado: no macOS, com `torch` já importado, o fit multi-thread do XGBoost termina em segfault (runtimes OpenMP diferentes); os testes usam `OMP_NUM_THREADS=1`.
 
 ---
 

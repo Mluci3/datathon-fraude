@@ -128,7 +128,7 @@ Um analista bloqueia uma transação legítima de alto valor baseado exclusivame
 - O system prompt obriga o agente a citar o fraud score numérico e o modelo que o gerou, e proíbe alterar ou inventar scores
 - O agente se posiciona como apoio: recomenda a ação, mas não aprova nem bloqueia transações
 - System Card e Model Card incluem instrução explícita de uso responsável
-- Langfuse registra os traces do agente (`CallbackHandler` no `AgentExecutor`) para auditoria de decisões
+- Langfuse registra os traces do agente (`CallbackHandler` no `AgentExecutor`) para auditoria de decisões, quando `LANGFUSE_PUBLIC_KEY` e `LANGFUSE_SECRET_KEY` estão configuradas; sem elas, o agente roda sem tracing
 
 **Referência no código:** `src/guardrails/output_guardrail.py`, `src/agent/react_agent.py`, `SYSTEM_CARD.md` Seção 8.4
 

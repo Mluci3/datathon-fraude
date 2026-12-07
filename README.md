@@ -191,30 +191,40 @@ MLFLOW_TRACKING_URI=http://localhost:5001
 CHROMA_HOST=localhost
 CHROMA_PORT=8001
 
-# Langfuse (observabilidade)
+# Langfuse (observabilidade — opcional)
 LANGFUSE_PUBLIC_KEY=your_langfuse_public_key
 LANGFUSE_SECRET_KEY=your_langfuse_secret_key
 LANGFUSE_BASE_URL=https://us.cloud.langfuse.com
 
-# RAGAS (avaliação)
-OPENAI_API_KEY=your_openai_api_key  # opcional, para avaliação RAGAS
+# Segurança da API (ver "Acesso à API")
+API_KEYS=troque_por_uma_chave_aleatoria
 ```
+
+O Langfuse é opcional: com as duas chaves, cada execução do agente gera um trace no destino de `LANGFUSE_BASE_URL` (Langfuse Cloud ou self-hosted); sem elas, o agente roda sem tracing. A lista completa de variáveis está no `.env.example`.
 
 ---
 
 ## Como Subir os Serviços
 
-Execute na ordem abaixo. Cada serviço deve ser iniciado em terminal separado.
-
-### 1. Chroma (Vector Store)
+### 1. Chroma e MLflow (Docker Compose)
 
 ```bash
 docker compose up -d
 ```
 
-Verifica: `curl http://localhost:8001/api/v2/heartbeat`
+| Serviço | Porta | Imagem | Dados (fora do git) |
+|---|---|---|---|
+| Chroma (vector store) | 8001 | `chromadb/chroma:1.5.9` | `./chroma_data` |
+| MLflow (tracking + Model Registry) | 5001 | `docker/mlflow/Dockerfile` (MLflow 3.18.0) | `./mlruns` (SQLite) e `./mlartifacts` |
 
-Na primeira vez (ou se o volume `chroma_data/` for apagado), indexe o RAG — exige `GOOGLE_API_KEY`:
+As versões das imagens são as mesmas dos clientes Python do projeto. O MLflow serve os artefatos pelo próprio servidor (URIs `mlflow-artifacts:/...`), então o Model Registry funciona igual a partir do host ou de outro container. Na primeira subida, o MLflow 3.18 migra o schema de um `mlflow.db` antigo: faça backup antes se tiver um.
+
+Verifica: `docker compose ps` (os dois `Up`; o MLflow mostra `healthy`)  
+MLflow UI: [http://localhost:5001](http://localhost:5001)
+
+### 2. Indexação do RAG
+
+Na primeira vez (ou se a pasta `chroma_data/` for apagada), indexe o RAG — exige `GOOGLE_API_KEY`:
 
 ```bash
 make rag-status                              # documentos por coleção
@@ -223,25 +233,12 @@ make rag-index ARGS="--limit 500"            # + amostra de 500 transações
 make rag-index ARGS="--yes"                  # tudo: ~200 chamadas de embedding, ~10 min
 ```
 
-A indexação é só por linha de comando, sem endpoint HTTP: pelo custo e pela duração, expô-la na API abriria um vetor de abuso.
-
-### 2. MLflow (Experiment Tracking)
-
-```bash
-mlflow server \
-  --host 127.0.0.1 \
-  --port 5001 \
-  --backend-store-uri sqlite:///mlruns/mlflow.db \
-  --default-artifact-root ./mlartifacts &
-```
-
-Verifica: `curl http://localhost:5001/health`  
-UI: [http://localhost:5001](http://localhost:5001)
+O índice fica em `./chroma_data` e sobrevive a reinícios e recriações do container. A indexação é só por linha de comando, sem endpoint HTTP: pelo custo e pela duração, expô-la na API abriria um vetor de abuso.
 
 ### 3. FastAPI (Serving do Agente)
 
 ```bash
-PYTHONPATH=src uvicorn src.serving.app:app --port 8000
+uvicorn src.serving.app:app --port 8000
 ```
 
 Verifica: `curl http://localhost:8000/health`  
@@ -296,39 +293,39 @@ curl -X POST http://localhost:8000/predict \
 ### Treino do Modelo
 
 ```bash
-PYTHONPATH=src python src/models/train.py
+python src/models/train.py
 ```
 
 ### Avaliação RAGAS
 
 ```bash
 # Requer todos os 3 serviços no ar
-PYTHONPATH=src python evaluation/ragas_eval.py
+python evaluation/ragas_eval.py
 ```
 
 ### LLM-as-Judge
 
 ```bash
-PYTHONPATH=src python evaluation/llm_judge.py
+python evaluation/llm_judge.py
 ```
 
 ### Drift Detection
 
 ```bash
-PYTHONPATH=src python src/monitoring/drift.py
+python src/monitoring/drift.py
 ```
 
 ### EDA
 
 ```bash
-PYTHONPATH=src python notebooks/run_eda.py
+python notebooks/run_eda.py
 # Relatório: notebooks/eda_report.html
 ```
 
 ### Testes
 
 ```bash
-PYTHONPATH=src pytest tests/ -v --cov=src
+pytest tests/ -v --cov=src
 ```
 
 ---
@@ -419,10 +416,10 @@ datathon-fraude/
 
 ## Notas de Desenvolvimento
 
-- **PYTHONPATH:** sempre necessário `PYTHONPATH=src` para resolver imports internos
+- **Diretório:** rode os comandos a partir da raiz do projeto (imports `src.…` e caminhos relativos como `data/` e `models/`)
 - **M1 Mac:** SHAP causa segfault no processo principal — executa via subprocess isolado
 - **Gemini API:** modelo `gemini-2.5-flash` é pago por uso — monitorar consumo em [aistudio.google.com](https://aistudio.google.com)
-- **Chroma:** se o volume `chroma_data/` for apagado, reindexar com `make rag-index` (ver "Como Subir os Serviços")
+- **Chroma:** se a pasta `chroma_data/` for apagada, reindexar com `make rag-index` (ver "Como Subir os Serviços")
 
 ---
 
