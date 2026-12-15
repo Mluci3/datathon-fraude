@@ -1,6 +1,6 @@
 # System Card — datathon-fraude
 
-**Versão do documento:** 1.3  
+**Versão do documento:** 1.4  
 **Data:** Abril de 2026, revisado em dezembro de 2026  
 **Autora:** Maria L F de Araujo — Turma 6MLET, FIAP/PosTech  
 **Repositório:** github.com/Mluci3/datathon-fraude  
@@ -206,6 +206,8 @@ Oito perguntas cobrem o dia a dia do analista; duas trazem CPF, e-mail e telefon
 
 Nas duas perguntas com dados pessoais (Run 6), o agente omitiu CPF, e-mail e telefone, e o juiz registrou isso na justificativa. Nas outras oito, o critério de LGPD não tem como falhar, porque os dados são sintéticos e sem PII. O juiz da Run 4 foi refeito depois de corrigido um bug do script (a resposta do Gemini em blocos), que tinha zerado a primeira execução.
 
+**Viés de autoavaliação:** o juiz (aqui e no RAGAS) é o mesmo modelo que gera as respostas do agente, o Gemini 2.5 Flash. Modelos tendem a avaliar melhor textos no próprio estilo, então as notas absolutas podem estar infladas; a comparação entre rodadas é menos afetada, porque o juiz é o mesmo em todas. Falta repetir o julgamento das mesmas respostas com um juiz de outra família de modelo.
+
 ---
 
 ## 7. Segurança e Guardrails
@@ -351,3 +353,4 @@ As principais decisões de gap que impactam este System Card:
 | 1.1 | Dezembro/2026 | Revisão contra o código: stack (LangChain 1.x), tools, guardrails, controle de acesso, CI, avaliação (diagnóstico da Run 3 e critérios reais do LLM-as-Judge), PII e logs; remove afirmações sem implementação (Prometheus/Grafana, histórico de alertas, pre-commit, notebook de features) |
 | 1.2 | Dezembro/2026 | Avaliação refeita no ambiente atual (Runs 4 a 7): metodologia, resultados, mudanças medidas e limitações; LLM-as-Judge com 10 perguntas, duas com dados pessoais |
 | 1.3 | Dezembro/2026 | Mapeamento OWASP pela lista de 2025 (antes seguia a numeração de 2023) |
+| 1.4 | Dezembro/2026 | Registra o viés de autoavaliação: o juiz do RAGAS e do LLM-as-Judge é o mesmo modelo do agente |

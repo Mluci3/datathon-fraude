@@ -5,6 +5,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.9.1] — Dezembro/2026 — Limitações da avaliação
+
+### Corrigido
+- MODEL_CARD, seção 5.3: a conclusão de fairness dizia que o recall 1.0 por categoria "confirma ausência de viés". Com recall global 1.0 em dado sintético, o recall por segmento não tem como variar; a conclusão agora se limita a "não se observa disparidade neste dataset"
+- README, SYSTEM_CARD (seção 6.5) e `evaluation/runs/README.md` registram o viés de autoavaliação: o agente, o RAGAS e o LLM-as-Judge usam o mesmo modelo (Gemini 2.5 Flash)
+
+---
+
 ## [1.9.0] — Dezembro/2026 — OWASP Top 10 LLM 2025
 
 ### Alterado

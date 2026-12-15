@@ -138,7 +138,7 @@ O critério adotado é que o **Recall não deve variar significativamente entre 
 | transporte | 18 | 1.0000 | 1.0000 | ✅ Sem disparidade |
 | varejo | 75 | 1.0000 | 1.0000 | ✅ Sem disparidade |
 
-**Conclusão:** Recall 1.0 em todas as 6 categorias de merchant — o modelo não apresenta disparidade de desempenho entre segmentos. A categoria `educacao` apresenta Precision ligeiramente menor (0.9231) indicando alguns falsos positivos nesse segmento, sem impacto no Recall. Este resultado é consistente com o Recall global do modelo (1.0) e confirma ausência de viés por categoria de estabelecimento.
+**Conclusão:** Recall 1.0 em todas as 6 categorias de merchant: neste dataset sintético, não se observa disparidade de recall entre categorias de estabelecimento. A categoria `educacao` apresenta Precision ligeiramente menor (0.9231), indicando alguns falsos positivos nesse segmento, sem impacto no Recall. Isso não comprova ausência de viés: com recall global 1.0, o recall por segmento não tem como variar (ver a ressalva abaixo), e a análise cobre só `merchant_category`.
 
 **Conjunto avaliado:** a tabela acima foi calculada por `notebooks/run_eda.py` sobre o **dataset inteiro** (10.000 transações), do qual 80% foi usado no treino. Recalculada em 07/12/2026 só no conjunto de teste (2.000 transações, 40 fraudes):
 

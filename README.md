@@ -89,6 +89,10 @@ Nas duas perguntas com dados pessoais, o agente omitiu CPF, e-mail e telefone da
 - Seria necessária **validação temporal** (treinar no passado, testar no futuro) em vez de split aleatório, além de monitoramento de **drift** (já previsto em `src/monitoring/drift.py`) e **recalibração** periódica.
 - Atenção redobrada a **data leakage** (features disponíveis só após a decisão) e a desbalanceamento mais severo.
 
+**Limitações da avaliação do agente:**
+- **O avaliador é o mesmo modelo que gera as respostas.** O agente, o RAGAS e o LLM-as-Judge usam o Gemini 2.5 Flash. Um modelo tende a avaliar melhor textos no próprio estilo (viés de autoavaliação), então as notas podem estar infladas. O correto é repetir o julgamento com um juiz de outra família de modelo, mantendo as mesmas respostas; isso ainda não foi feito.
+- Cada rodada foi executada uma vez, e o avaliador varia em média 0.12 por pergunta entre rodadas.
+
 **Por que o projeto continua válido:** o objetivo aqui é demonstrar a **engenharia de ponta a ponta** (pipeline MLOps, agente ReAct, RAG, avaliação e governança), não bater recorde de métrica. O uso de dados sintéticos é uma decisão consciente e documentada.
 
 Documentação detalhada: [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md) · [`docs/SYSTEM_CARD.md`](docs/SYSTEM_CARD.md) · [`docs/DATATHON_GAPS_E_DECISOES_v3.md`](docs/DATATHON_GAPS_E_DECISOES_v3.md).
