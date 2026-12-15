@@ -6,7 +6,13 @@
 #             RBAC multi-tenant). O servidor roda via docker só em localhost, sem autenticação
 #             multi-tenant e sem trust_remote_code.
 #   diskcache PYSEC-2026-2447: pickle no diretório de cache; exige acesso de escrita a ele.
-AUDIT_IGNORE = PYSEC-2026-311 PYSEC-2026-3813 PYSEC-2026-3814 PYSEC-2026-3815 PYSEC-2026-2447
+#   orjson    PYSEC-2026-4403 / -4404 / -4405 / -4406 (dez/2026; a 3.13.0 é a última versão e é afetada):
+#             dependência transitiva (cliente do chromadb). O texto do usuário não chega ao Chroma (só o
+#             embedding, n_results e o filtro is_fraud); as respostas vêm do Chroma local, com dados
+#             indexados pelo próprio projeto, e são lidas como str (a -4405 exige memoryview).
+#             Remover assim que sair versão corrigida.
+AUDIT_IGNORE = PYSEC-2026-311 PYSEC-2026-3813 PYSEC-2026-3814 PYSEC-2026-3815 PYSEC-2026-2447 \
+               PYSEC-2026-4403 PYSEC-2026-4404 PYSEC-2026-4405 PYSEC-2026-4406
 
 install:
 	pip install -e ".[dev]"

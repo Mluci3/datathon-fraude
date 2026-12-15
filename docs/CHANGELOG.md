@@ -5,6 +5,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.8.2] — Dezembro/2026 — Vulnerabilidades do orjson
+
+### Segurança
+- `pip-audit` passou a reprovar o CI com quatro vulnerabilidades novas no `orjson` 3.13.0 (PYSEC-2026-4403 a -4406), última versão publicada, sem correção. Risco aceito e justificado no `Makefile` e no OWASP_MAPPING (LLM05): o `orjson` chega pelo cliente do chromadb, o texto do usuário não é enviado ao Chroma e as respostas vêm do Chroma local, com dados do próprio projeto. A exceção sai quando o `orjson` publicar a correção
+
+---
+
 ## [1.8.1] — Dezembro/2026 — Base legal da transferência internacional
 
 ### Corrigido
