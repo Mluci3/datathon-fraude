@@ -2,11 +2,11 @@
 OutputGuardrail — última barreira antes da resposta chegar ao usuário.
 
 Mitiga:
-- LLM02 (Insecure Output Handling): PII brasileira (CPF, CNPJ, e-mail, telefone,
-  conta bancária) é removida com Presidio; scores fora de [0, 1] são sinalizados.
-- LLM06 (Sensitive Information Disclosure): chaves de API, variáveis de ambiente,
-  URIs do MLflow e caminhos de arquivo internos são mascarados.
-- LLM09 (Overreliance): toda resposta recebe o disclaimer de apoio à decisão.
+- LLM02 (Sensitive Information Disclosure): PII brasileira (CPF, CNPJ, e-mail,
+  telefone, conta bancária) é removida com Presidio; chaves de API, variáveis de
+  ambiente, URIs do MLflow e caminhos de arquivo internos são mascarados.
+- LLM05 (Improper Output Handling): scores fora de [0, 1] são sinalizados.
+- LLM09 (Misinformation): toda resposta recebe o disclaimer de apoio à decisão.
 
 Usa apenas os PatternRecognizers do Presidio — não depende de modelo spaCy.
 Se o Presidio não estiver instalado, cai para os mesmos regex aplicados via `re`,

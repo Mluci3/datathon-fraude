@@ -4,8 +4,8 @@ InputGuardrail — primeira barreira antes do agente ReAct.
 Mitiga:
 - LLM01 (Prompt Injection): padrões de override de instruções, troca de papel,
   falsos marcadores de sistema e jailbreak.
-- LLM06 (Sensitive Information Disclosure): tentativas de extrair o system prompt
-  ou credenciais.
+- LLM07 (System Prompt Leakage) e LLM02 (Sensitive Information Disclosure):
+  tentativas de extrair o system prompt ou credenciais.
 - Context stuffing: limite de tamanho do input (RT-02).
 
 A detecção roda sobre uma versão normalizada do texto (minúsculas, sem acentos,

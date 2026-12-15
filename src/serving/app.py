@@ -168,7 +168,7 @@ def chat(request: ChatRequest):
     durante a execução — usado pelo ragas_eval.py para avaliação
     correta de faithfulness.
     """
-    # OWASP LLM01/LLM06 — bloqueia injection, extração e context stuffing
+    # OWASP LLM01/LLM02/LLM07 — bloqueia injection, extração e context stuffing
     # antes de o agente ser acionado.
     guard = input_guardrail.check(request.message)
     if not guard.allowed:
@@ -193,7 +193,7 @@ def chat(request: ChatRequest):
             len(resposta),
         )
 
-        # OWASP LLM02/LLM06/LLM09 — PII e internals removidos, score checado,
+        # OWASP LLM02/LLM05/LLM09 — PII e internals removidos, score checado,
         # disclaimer anexado. Os contexts passam pela mesma redação de PII.
         checked = output_guardrail.check(resposta)
 

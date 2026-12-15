@@ -1,7 +1,7 @@
 .PHONY: install data pipeline repro-check train serve rag-status rag-index test lint security audit check
 
 # Vulnerabilidades sem correção publicada em nenhuma versão (risco aceito).
-# Justificativa de cada uma em docs/OWASP_MAPPING.md (LLM05). Revisar a cada atualização.
+# Justificativa de cada uma em docs/OWASP_MAPPING.md (LLM03, Supply Chain). Revisar a cada atualização.
 #   chromadb  PYSEC-2026-311 / -3813 / -3814 / -3815: falhas no servidor Chroma (trust_remote_code,
 #             RBAC multi-tenant). O servidor roda via docker só em localhost, sem autenticação
 #             multi-tenant e sem trust_remote_code.

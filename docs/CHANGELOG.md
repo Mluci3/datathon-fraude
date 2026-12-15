@@ -5,6 +5,18 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.9.0] — Dezembro/2026 — OWASP Top 10 LLM 2025
+
+### Alterado
+- `docs/OWASP_MAPPING.md` v2.0: o cabeçalho citava a lista de 2025, mas o conteúdo seguia a numeração de 2023 (Insecure Plugin Design, Overreliance, Model Theft). Agora segue a lista de 2025 e avalia as dez categorias, incluindo as novas: LLM07 System Prompt Leakage e LLM08 Vector and Embedding Weaknesses (sem controle de acesso por usuário nas coleções; conteúdo recuperado sem detecção de injection). Inclui a tabela de correspondência com a lista de 2023 e uma nota sobre a lista de 2026, ainda sem guia publicado
+- LLM05 Improper Output Handling documenta a renderização segura da resposta na interface (HTML escapado antes do Markdown) e LLM10 Unbounded Consumption, a extração do modelo (o `/predict` aceita só o `transaction_id` de uma transação existente)
+- RED_TEAM_REPORT v1.2, SYSTEM_CARD (seção 7.4), README, `Makefile` e os comentários dos guardrails, das tools, da API e dos testes com a numeração de 2025
+
+### Segurança
+- `docker-compose.yml`: Chroma e MLflow publicados só em `127.0.0.1`. Antes, `"8001:8000"` e `"5001:5000"` escutavam em todas as interfaces, e o Chroma não tem autenticação; os docs já diziam "só em localhost". A API continua alcançando os dois pela rede interna do compose
+
+---
+
 ## [1.8.2] — Dezembro/2026 — Vulnerabilidades do orjson
 
 ### Segurança

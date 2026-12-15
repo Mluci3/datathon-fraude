@@ -1,5 +1,5 @@
 """
-Schemas de validação dos parâmetros das tools do agente (OWASP LLM07).
+Schemas de validação dos parâmetros das tools do agente (OWASP LLM05 e LLM06).
 
 Toda tool recebe uma string gerada pelo LLM, que pode ter sido manipulada
 pelo usuário. Antes de qualquer lookup, o input passa por um schema Pydantic:

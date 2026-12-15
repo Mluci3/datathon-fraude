@@ -43,7 +43,7 @@ _chroma_client = None
 _embedder = None
 
 
-# Validação de parâmetros (OWASP LLM07): todo input do LLM passa por um
+# Validação de parâmetros (OWASP LLM05 e LLM06): todo input do LLM passa por um
 # schema Pydantic antes de qualquer lookup — ver src/guardrails/tool_schemas.py.
 
 def _get_rag():

@@ -1,6 +1,6 @@
 # System Card — datathon-fraude
 
-**Versão do documento:** 1.2  
+**Versão do documento:** 1.3  
 **Data:** Abril de 2026, revisado em dezembro de 2026  
 **Autora:** Maria L F de Araujo — Turma 6MLET, FIAP/PosTech  
 **Repositório:** github.com/Mluci3/datathon-fraude  
@@ -246,15 +246,18 @@ Limitações: todas as chaves têm o mesmo acesso (sem escopo por analista ou cl
 
 ### 7.4 Mapeamento OWASP Top 10 LLM
 
-Detalhado em `docs/OWASP_MAPPING.md`. As cinco ameaças mapeadas:
+Detalhado em `docs/OWASP_MAPPING.md`, segundo a lista de 2025 (as dez categorias avaliadas; as seis principais abaixo):
 
 | # | Ameaça | Mitigação |
 |---|---|---|
 | LLM01 | Prompt Injection | InputGuardrail com padrões de injection |
-| LLM02 | Insecure Output Handling | OutputGuardrail + Presidio |
-| LLM06 | Sensitive Information Disclosure | Prompt engineering + output filtering |
-| LLM07 | Insecure Plugin Design | Validação de parâmetros em cada tool |
-| LLM09 | Overreliance | Disclaimer obrigatório em toda resposta do agente |
+| LLM02 | Sensitive Information Disclosure | OutputGuardrail + Presidio + máscara de internals |
+| LLM05 | Improper Output Handling | HTML escapado na interface, schemas nas tools, `sys.argv` no subprocess |
+| LLM06 | Excessive Agency | Tools só de leitura, com validação de parâmetros e allowlist |
+| LLM07 | System Prompt Leakage | Prompt sem segredos + bloqueio de pedidos de extração |
+| LLM09 | Misinformation | Disclaimer obrigatório em toda resposta do agente |
+
+As demais (LLM03 Supply Chain, LLM04 Data and Model Poisoning, LLM08 Vector and Embedding Weaknesses e LLM10 Unbounded Consumption) têm a avaliação e as limitações no mesmo documento.
 
 ### 7.5 Red Teaming
 
@@ -347,3 +350,4 @@ As principais decisões de gap que impactam este System Card:
 | 1.0 | Abril/2026 | Versão inicial — entrega Datathon Fase 05 |
 | 1.1 | Dezembro/2026 | Revisão contra o código: stack (LangChain 1.x), tools, guardrails, controle de acesso, CI, avaliação (diagnóstico da Run 3 e critérios reais do LLM-as-Judge), PII e logs; remove afirmações sem implementação (Prometheus/Grafana, histórico de alertas, pre-commit, notebook de features) |
 | 1.2 | Dezembro/2026 | Avaliação refeita no ambiente atual (Runs 4 a 7): metodologia, resultados, mudanças medidas e limitações; LLM-as-Judge com 10 perguntas, duas com dados pessoais |
+| 1.3 | Dezembro/2026 | Mapeamento OWASP pela lista de 2025 (antes seguia a numeração de 2023) |

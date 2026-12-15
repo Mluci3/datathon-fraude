@@ -4,8 +4,9 @@ services:
   chroma:
     image: chromadb/chroma:1.5.9
     container_name: chroma
+    # Publicado só em 127.0.0.1: o Chroma não tem autenticação. A API alcança o serviço pela rede do compose.
     ports:
-      - "8001:8000"
+      - "127.0.0.1:8001:8000"
     volumes:
       - ./chroma_data:/data
     restart: unless-stopped
@@ -17,7 +18,7 @@ services:
     image: datathon-mlflow:3.18.0
     container_name: mlflow
     ports:
-      - "5001:5000"
+      - "127.0.0.1:5001:5000"
     volumes:
       - ./mlruns:/mlflow/mlruns
       - ./mlartifacts:/mlflow/mlartifacts
