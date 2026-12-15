@@ -61,6 +61,7 @@ analysis = [
     "langchain>=1.3.9,<2",
     "langchain-community>=0.4,<0.5",   # exigido pelo RAGAS
     "langchain-openai>=1.1.14,<2",     # exigido pelo RAGAS
+    "langchain-anthropic>=1.9.1,<2",   # juiz de outra família na avaliação (evaluation/juizes.py)
     "matplotlib>=3.8.0",
     "seaborn>=0.13.0",
     "jupyter>=1.0.0",

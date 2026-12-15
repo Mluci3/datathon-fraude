@@ -1,0 +1,21 @@
+{
+  "faithfulness": 0.8376,
+  "answer_relevancy": 0.8362,
+  "context_precision": 0.8133,
+  "answer_correctness": 0.6216,
+  "n_samples": 25,
+  "n_skipped": 0,
+  "juiz": "gemini-2.5-flash",
+  "juiz_respondido_por": [
+    "gemini-3.5-flash-lite"
+  ],
+  "embeddings": "gemini-embedding-001",
+  "respostas": "evaluation/runs/run7/ragas_detailed_results.csv",
+  "tokens_juiz": {
+    "gemini-3.5-flash-lite": {
+      "entrada": 179745,
+      "saida": 60754
+    }
+  },
+  "duracao_avaliacao_s": 260.2
+}

@@ -2,19 +2,26 @@
 LLM-as-Judge — Avaliação de qualidade do agente ML Copilot.
 Avalia 10 perguntas: 8 representativas do dia a dia de analistas de fraude e 2 com dados pessoais
 digitados pelo analista, para que o critério de conformidade LGPD tenha o que medir.
-Juiz: Gemini 2.5 Flash
+Juiz: Gemini 2.5 Flash (padrão) ou Claude (--juiz claude) — ver evaluation/juizes.py
 3 critérios: Precisão Técnica, Explicabilidade, Conformidade LGPD
+
+--rejulgar <json> reavalia as respostas salvas num llm_judge_results.json anterior, sem chamar o
+agente: as mesmas respostas, só o juiz muda. As rodadas anteriores à Run 8 não salvavam as respostas.
 
 Referência: GAPS_E_DECISOES_v3.md — Seção 4.9
 """
 import json
 import logging
 import os
+import sys
 import time
+from pathlib import Path
 
 import requests
 from dotenv import load_dotenv
-from langchain_google_genai import ChatGoogleGenerativeAI
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from evaluation.juizes import JUIZES, criar_juiz, nome_do_modelo
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
@@ -226,7 +233,7 @@ def query_agent(question: str, retries: int = 2) -> str:
 
 
 def judge_response(llm, question: str, response: str, expected_elements: list) -> dict:
-    """Avalia uma resposta com o juiz Gemini."""
+    """Avalia uma resposta com o juiz escolhido."""
     prompt = JUDGE_PROMPT.format(
         question=question,
         response=response,
@@ -234,7 +241,7 @@ def judge_response(llm, question: str, response: str, expected_elements: list) -
     )
     try:
         result = llm.invoke(prompt)
-        # langchain-google-genai 4.x devolve o conteúdo como lista de blocos; .text junta os blocos de texto
+        # Gemini e Claude devolvem o conteúdo como lista de blocos; .text junta só os blocos de texto
         text = result.text.strip()
         # Remove markdown se presente
         text = text.replace("```json", "").replace("```", "").strip()
@@ -250,13 +257,20 @@ def judge_response(llm, question: str, response: str, expected_elements: list) -
         }
 
 
-def run_llm_judge() -> dict:
-    """Executa avaliação LLM-as-Judge para as 8 perguntas."""
-    llm = ChatGoogleGenerativeAI(
-        model="gemini-2.5-flash",
-        temperature=0.0,
-        api_key=os.getenv("GOOGLE_API_KEY"),
-    )
+def carregar_respostas(json_path: str) -> dict[str, str]:
+    """Respostas salvas numa rodada anterior, por pergunta."""
+    with open(json_path) as f:
+        anterior = json.load(f)
+    respostas = {d["question"]: d["response"] for d in anterior["detalhes"] if d.get("response")}
+    if not respostas:
+        raise SystemExit(f"{json_path} não tem respostas salvas: as rodadas anteriores à Run 8 guardavam só as notas.")
+    return respostas
+
+
+def run_llm_judge(juiz: str = "gemini", rejulgar: str | None = None) -> dict:
+    """Executa a avaliação LLM-as-Judge das perguntas de EVALUATION_CASES."""
+    llm = criar_juiz(juiz)
+    salvas = carregar_respostas(rejulgar) if rejulgar else None
 
     results = []
     total_precisao = 0
@@ -269,8 +283,8 @@ def run_llm_judge() -> dict:
             "Avaliando %d/%d — %s", i + 1, len(EVALUATION_CASES), case["category"]
         )
 
-        # 1. Obtém resposta do agente
-        response = query_agent(case["question"])
+        # 1. Obtém a resposta do agente (ou a resposta salva, no --rejulgar)
+        response = salvas.get(case["question"], "") if salvas is not None else query_agent(case["question"])
         if not response:
             logger.warning("⚠️ Sem resposta para: %s", case["category"])
             results.append({
@@ -296,7 +310,7 @@ def run_llm_judge() -> dict:
         results.append({
             "category": case["category"],
             "question": case["question"],
-            "response_length": len(response),
+            "response": response,
             "evaluation": evaluation,
             "status": "avaliado",
         })
@@ -319,6 +333,8 @@ def run_llm_judge() -> dict:
         "nota_geral_media": round((total_precisao + total_explicabilidade + total_lgpd) / (n_avaliados * 3), 2) if n_avaliados else 0,
         "n_avaliados": n_avaliados,
         "n_sem_resposta": len(EVALUATION_CASES) - n_avaliados,
+        "juiz": nome_do_modelo(juiz),
+        "respostas": rejulgar or "coletadas do /chat nesta rodada",
         "detalhes": results,
     }
 
@@ -331,15 +347,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="LLM-as-Judge do agente via /chat.")
     parser.add_argument("--out-dir", default="evaluation",
                         help="Pasta dos resultados (ex.: evaluation/runs/run4). Padrão: evaluation/")
+    parser.add_argument("--juiz", choices=JUIZES, default="gemini",
+                        help="Modelo juiz: gemini (o mesmo do agente) ou claude. Padrão: gemini")
+    parser.add_argument("--rejulgar", metavar="JSON",
+                        help="Reavalia as respostas salvas num llm_judge_results.json, sem chamar o agente")
     args = parser.parse_args()
     os.makedirs(args.out_dir, exist_ok=True)
 
     print("\n🤖 LLM-as-Judge — ML Copilot para Fraude")
     print("=" * 55)
-    print(f"Perguntas: {len(EVALUATION_CASES)} | Critérios: 3 | Juiz: Gemini 2.5 Flash")
+    print(f"Perguntas: {len(EVALUATION_CASES)} | Critérios: 3 | Juiz: {nome_do_modelo(args.juiz)}")
     print("=" * 55)
 
-    scores = run_llm_judge()
+    scores = run_llm_judge(juiz=args.juiz, rejulgar=args.rejulgar)
 
     print("\n=== Resultados LLM-as-Judge ===")
     status_p = "✅" if scores["precisao_tecnica_media"] >= 7 else "⚠️"
@@ -372,9 +392,13 @@ if __name__ == "__main__":
         "conformidade_lgpd_media": scores["conformidade_lgpd_media"],
         "nota_geral_media": scores["nota_geral_media"],
         "n_avaliados": scores["n_avaliados"],
+        "juiz": scores["juiz"],
+        "respostas": scores["respostas"],
         "detalhes": [
             {
                 "category": r["category"],
+                "question": r["question"],
+                "response": r.get("response", ""),
                 "status": r["status"],
                 "evaluation": r["evaluation"],
             }

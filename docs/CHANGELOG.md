@@ -5,6 +5,25 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.10.0] — Dezembro/2026 — Juiz de outra família
+
+### Adicionado
+- `evaluation/juizes.py`: escolha do juiz da avaliação, Gemini (padrão) ou Claude Sonnet 5.5 (`JUDGE_CLAUDE_MODEL` troca o modelo). O Claude roda com `effort` alto e sem `temperature`, que o Sonnet 5.5 não aceita
+- `--juiz` e `--rejulgar` em `ragas_eval.py` e `llm_judge.py`: julgar de novo respostas já coletadas, sem chamar a API, com o mesmo ou outro juiz. `--limite` no `ragas_eval.py`, para testes curtos
+- `ragas_eval.py` registra o juiz, os embeddings, a origem das respostas, os tokens e o tempo da avaliação, e o modelo que de fato respondeu como juiz (`juiz_respondido_por`), com aviso no log quando ele é diferente do pedido
+- `llm_judge.py` guarda a resposta de cada pergunta, para que a rodada possa ser rejulgada
+- `evaluation/runs/rejulgamento-run7/`: as 25 respostas da Run 7 julgadas de novo pelo Gemini (controle) e pelo Claude Sonnet 5.5
+- `langchain-anthropic` no extra `analysis`
+
+### Alterado
+- README, SYSTEM_CARD (seção 6.5) e `evaluation/runs/README.md`: a limitação "o juiz é o mesmo modelo do agente" passa a trazer o resultado medido no RAGAS, sem favorecimento aparente; o LLM-as-Judge segue sem rejulgamento
+- LGPD_PLAN, Seção 8: a Anthropic entra como destino de transferência internacional, só na avaliação e com dados sintéticos
+
+### Corrigido
+- `ragas_eval.py`: se o juiz falha em todas as amostras de uma métrica (o RAGAS transforma o erro em NaN), a rodada termina com erro em vez de registrar médias vazias
+
+---
+
 ## [1.9.1] — Dezembro/2026 — Limitações da avaliação
 
 ### Corrigido

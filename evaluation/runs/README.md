@@ -9,6 +9,15 @@ python evaluation/ragas_eval.py --out-dir evaluation/runs/runN
 python evaluation/llm_judge.py --out-dir evaluation/runs/runN
 ```
 
+Para julgar de novo respostas já coletadas, com outro juiz e sem chamar a API (precisa de `ANTHROPIC_API_KEY` no `.env` para o Claude):
+
+```bash
+python evaluation/ragas_eval.py --rejulgar evaluation/runs/run7/ragas_detailed_results.csv --juiz claude --out-dir evaluation/runs/rejulgamento-run7/claude
+python evaluation/llm_judge.py --rejulgar evaluation/runs/runN/llm_judge_results.json --juiz claude --out-dir ...
+```
+
+O `--rejulgar` do LLM-as-Judge só funciona com rodadas feitas a partir desta versão do script: as anteriores guardavam as notas, mas não as respostas.
+
 ## Resultados
 
 | Run | Data | Faithfulness | Answer Relevancy | Context Precision | Answer Correctness | Perguntas | LLM-as-Judge |
@@ -55,9 +64,41 @@ O `ragas_eval.py` lia o golden set por caminho relativo à pasta de execução, 
 ## Como ler os números
 
 - **Ruído do avaliador:** o RAGAS usa o Gemini 2.5 Flash como avaliador, que não é determinístico. Entre as Runs 5 e 6, perguntas não afetadas pelas mudanças variaram em média 0.12 em answer correctness (até 0.29). Diferenças numa pergunta isolada não são conclusivas; cada rodada foi executada uma vez.
-- **Viés de autoavaliação:** o agente, o RAGAS e o LLM-as-Judge usam o mesmo modelo (Gemini 2.5 Flash). Um juiz da mesma família tende a favorecer respostas no próprio estilo, então as notas podem estar infladas. A comparação entre rodadas é menos afetada, porque o juiz é o mesmo em todas, mas os valores absolutos precisam ser confirmados com um juiz de outra família, julgando as mesmas respostas.
+- **Viés de autoavaliação:** o agente, o RAGAS e o LLM-as-Judge usam o mesmo modelo (Gemini 2.5 Flash). Um juiz da mesma família tende a favorecer respostas no próprio estilo, então as notas podem estar infladas. No RAGAS isso foi medido com um juiz de outra família (ver [Rejulgamento da Run 7](#rejulgamento-da-run-7-com-juiz-de-outra-família)) e não apareceu; no LLM-as-Judge ainda não foi medido.
 - **Run 3 × Run 7:** a Run 3 avaliou 22 perguntas (as 3 descartadas eram das que falhavam) e usou referências com erros que coincidiam com os da knowledge base. As duas não são diretamente comparáveis.
 - **Perguntas de listas de casos** ("mostre casos de fraude com…") seguem com answer correctness baixo (0.29 a 0.49): o agente traz casos corretos, mas diferentes dos exemplos da referência.
+
+## Rejulgamento da Run 7 com juiz de outra família
+
+As 25 respostas da Run 7 foram julgadas de novo no RAGAS, sem chamar o agente outra vez (`--rejulgar`), por dois juízes: o mesmo Gemini das rodadas, como controle do ruído, e o Claude Sonnet 5.5 (Anthropic). Resultados em [`rejulgamento-run7/`](rejulgamento-run7/), uma pasta por juiz.
+
+| Métrica | Run 7 (Gemini) | Gemini de novo | Claude Sonnet 5.5 | Diferença média por pergunta: Gemini × Gemini | Diferença média por pergunta: Gemini × Claude |
+|---|---|---|---|---|---|
+| Faithfulness | 0.866 | 0.838 | 0.827 | 0.046 | 0.137 |
+| Answer Relevancy | 0.828 | 0.836 | 0.837 | 0.011 | 0.020 |
+| Context Precision | 0.813 | 0.813 | 0.920 | 0.000 | 0.107 |
+| Answer Correctness | 0.595 | 0.622 | 0.658 | 0.080 | 0.090 |
+
+A coluna "Gemini × Gemini" compara a Run 7 com o Gemini de novo (o ruído do próprio juiz); a coluna "Gemini × Claude" compara o Gemini de novo com o Claude.
+
+**O que os números mostram:**
+
+- **Não há sinal de que o Gemini favoreça as próprias respostas.** Nas médias, o Claude dá notas iguais ou maiores, exceto em faithfulness (0.827 contra 0.838, diferença menor que o ruído entre as duas rodadas do Gemini).
+- **Faithfulness:** a média quase não muda, mas os juízes discordam pergunta a pergunta bem mais do que o ruído (0.137 contra 0.046). O Claude deu nota menor em 10 perguntas e maior em 4 (diferença acima de 0.05). Os maiores desvios: "Quantos modelos estão registrados no MLflow?" (0 → 1), "O que significa score de fraude 1.0?" (0.86 → 0.43, a resposta que confunde o limiar de classificação, ver abaixo) e "O que significa recall 1.0 no modelo challenger?" (1.0 → 0.71).
+- **Context Precision:** o Gemini deu exatamente as mesmas notas nas duas rodadas, e o Claude deu mais em três perguntas: "Quantos modelos estão registrados no MLflow?" (0 → 1), "Mostre casos de fraude com device novo no histórico" (0 → 1) e "Por que o XGBoost foi escolhido como champion em vez do MLP?" (0.33 → 1). Nenhuma caiu. É uma diferença sistemática entre juízes, não ruído.
+- **Answer Correctness:** o Claude deu mais em 10 perguntas e menos em 4, mas a diferença média (0.090) é próxima do ruído do Gemini (0.080).
+- **Answer Relevancy** não serve para comparar juízes: a nota vem principalmente da similaridade de embeddings, e os embeddings são os mesmos nas duas avaliações.
+
+**Limites desta comparação:**
+
+- Os embeddings continuam do Gemini (`gemini-embedding-001`) nas duas avaliações; Answer Relevancy e parte de Answer Correctness dependem deles. Só as partes julgadas por LLM mudaram de família.
+- Uma rodada por juiz. A diferença entre juízes foi comparada com o ruído de uma única repetição do Gemini.
+- O LLM-as-Judge (notas de 0 a 10) não foi rejulgado: as rodadas anteriores não guardavam as respostas. O script agora as guarda, e o rejulgamento fica para a próxima rodada.
+- O Claude roda com `effort` alto e sem `temperature` (o Sonnet 5.5 não aceita valor diferente do padrão); o Gemini roda com `temperature=0`.
+
+**Modelo que respondeu como juiz:** o `ragas_results.json` registra o modelo pedido (`juiz`) e o que de fato respondeu (`juiz_respondido_por`, tirado da contagem de tokens). Foi esse registro que mostrou que as chamadas ao `gemini-2.5-flash` foram atendidas pelo `gemini-3.5-flash-lite`.
+
+**Custo e tempo:** o juiz Claude consumiu 290.734 tokens de entrada e 93.662 de saída, cerca de US$ 1,50 pelos preços do Sonnet 5.5 em dezembro de 2026 (US$ 2 e US$ 10 por milhão). O juiz Gemini consumiu 179.745 e 60.754. Cada avaliação levou cerca de 260 s.
 
 ## Limitações observadas na Run 7
 

@@ -90,7 +90,7 @@ Nas duas perguntas com dados pessoais, o agente omitiu CPF, e-mail e telefone da
 - Atenção redobrada a **data leakage** (features disponíveis só após a decisão) e a desbalanceamento mais severo.
 
 **Limitações da avaliação do agente:**
-- **O avaliador é o mesmo modelo que gera as respostas.** O agente, o RAGAS e o LLM-as-Judge usam o Gemini 2.5 Flash. Um modelo tende a avaliar melhor textos no próprio estilo (viés de autoavaliação), então as notas podem estar infladas. O correto é repetir o julgamento com um juiz de outra família de modelo, mantendo as mesmas respostas; isso ainda não foi feito.
+- **O avaliador é o mesmo modelo que gera as respostas.** O agente, o RAGAS e o LLM-as-Judge usam o Gemini 2.5 Flash. Um modelo tende a avaliar melhor textos no próprio estilo (viés de autoavaliação). Para medir isso, as 25 respostas da Run 7 foram julgadas de novo no RAGAS pelo Claude Sonnet 5.5, de outra família: as médias ficaram iguais ou maiores (context precision 0.92 contra 0.81), e o faithfulness ficou 0.01 abaixo; não apareceu favorecimento das próprias respostas. Os embeddings das métricas continuam do Gemini, e o LLM-as-Judge ainda não foi rejulgado. Detalhes em [`evaluation/runs/README.md`](evaluation/runs/README.md#rejulgamento-da-run-7-com-juiz-de-outra-família).
 - Cada rodada foi executada uma vez, e o avaliador varia em média 0.12 por pergunta entre rodadas.
 
 **Por que o projeto continua válido:** o objetivo aqui é demonstrar a **engenharia de ponta a ponta** (pipeline MLOps, agente ReAct, RAG, avaliação e governança), não bater recorde de métrica. O uso de dados sintéticos é uma decisão consciente e documentada.
