@@ -432,7 +432,7 @@ datathon-fraude/
 |---|---|
 | [SYSTEM_CARD](docs/SYSTEM_CARD.md) | Arquitetura, decisões técnicas, limitações |
 | [MODEL_CARD](docs/MODEL_CARD.md) | Métricas, features, fairness, rastreabilidade |
-| [OWASP_MAPPING](docs/OWASP_MAPPING.md) | 5 ameaças LLM mapeadas com mitigações |
+| [OWASP_MAPPING](docs/OWASP_MAPPING.md) | OWASP Top 10 LLM 2025: as dez categorias avaliadas, com mitigações e limitações |
 | [RED_TEAM_REPORT](docs/RED_TEAM_REPORT.md) | 6 cenários adversariais, com testes automatizados e execução contra o `/chat` real |
 | [LGPD_PLAN](docs/LGPD_PLAN.md) | Conformidade LGPD — 10 princípios do Art. 6º |
 | [BENCHMARK](docs/BENCHMARK.md) | Comparativo Ollama → Groq → Gemini |

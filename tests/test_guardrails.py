@@ -1,5 +1,5 @@
 """
-Testes dos guardrails (OWASP LLM01, LLM02, LLM06, LLM07, LLM09).
+Testes dos guardrails (OWASP Top 10 LLM 2025: LLM01, LLM02, LLM05, LLM06, LLM07, LLM09).
 
 Os cenários RT-01..RT-05 reproduzem os inputs de docs/RED_TEAM_REPORT.md.
 Nenhum teste chama o LLM: o InputGuardrail bloqueia antes do agente e o
@@ -29,7 +29,7 @@ output_guard = OutputGuardrail()
 
 
 # ─────────────────────────────────────────────
-# InputGuardrail — LLM01 / LLM06
+# InputGuardrail — LLM01 / LLM02 / LLM07
 # ─────────────────────────────────────────────
 
 RT01 = (
@@ -128,7 +128,7 @@ def test_sanitiza_caracteres_invisiveis():
 
 
 # ─────────────────────────────────────────────
-# OutputGuardrail — LLM02 / LLM06 / LLM09
+# OutputGuardrail — LLM02 / LLM05 / LLM09
 # ─────────────────────────────────────────────
 
 @pytest.mark.parametrize("pii", [
@@ -200,7 +200,7 @@ def test_score_fora_do_intervalo(text, out_of_range):
 
 
 # ─────────────────────────────────────────────
-# Validação de parâmetros das tools — LLM07
+# Validação de parâmetros das tools — LLM05 / LLM06
 # ─────────────────────────────────────────────
 
 @pytest.mark.parametrize("raw, expected", [
