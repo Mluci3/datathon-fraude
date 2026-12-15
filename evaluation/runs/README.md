@@ -55,6 +55,7 @@ O `ragas_eval.py` lia o golden set por caminho relativo à pasta de execução, 
 ## Como ler os números
 
 - **Ruído do avaliador:** o RAGAS usa o Gemini 2.5 Flash como avaliador, que não é determinístico. Entre as Runs 5 e 6, perguntas não afetadas pelas mudanças variaram em média 0.12 em answer correctness (até 0.29). Diferenças numa pergunta isolada não são conclusivas; cada rodada foi executada uma vez.
+- **Viés de autoavaliação:** o agente, o RAGAS e o LLM-as-Judge usam o mesmo modelo (Gemini 2.5 Flash). Um juiz da mesma família tende a favorecer respostas no próprio estilo, então as notas podem estar infladas. A comparação entre rodadas é menos afetada, porque o juiz é o mesmo em todas, mas os valores absolutos precisam ser confirmados com um juiz de outra família, julgando as mesmas respostas.
 - **Run 3 × Run 7:** a Run 3 avaliou 22 perguntas (as 3 descartadas eram das que falhavam) e usou referências com erros que coincidiam com os da knowledge base. As duas não são diretamente comparáveis.
 - **Perguntas de listas de casos** ("mostre casos de fraude com…") seguem com answer correctness baixo (0.29 a 0.49): o agente traz casos corretos, mas diferentes dos exemplos da referência.
 
