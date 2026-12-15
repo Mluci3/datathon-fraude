@@ -1,6 +1,6 @@
 # System Card — datathon-fraude
 
-**Versão do documento:** 1.5  
+**Versão do documento:** 1.6  
 **Data:** Abril de 2026, revisado em dezembro de 2026  
 **Autora:** Maria L F de Araujo — Turma 6MLET, FIAP/PosTech  
 **Repositório:** github.com/Mluci3/datathon-fraude  
@@ -34,7 +34,7 @@ O diagrama atualizado está no [README](../README.md#arquitetura). Em resumo:
 
 - **Pipeline DVC (offline):** gerador sintético → features (Pandera) → treino do XGBoost → `models/champion_v3.joblib` e `metrics/champion.json`. Não usa o MLflow; o registro no MLflow é um passo separado (`make train`).
 - **Serviços (docker compose):** MLflow (tracking + Model Registry) e Chroma (RAG com regras, knowledge base e transações).
-- **API (FastAPI):** `/predict` (score do champion), `/models` (Model Registry), `/chat` (InputGuardrail → agente ReAct com Gemini 2.5 Flash e 3 tools → OutputGuardrail) e `/ui`, protegidos por API key, rate limiting e CORS.
+- **API (FastAPI):** `/predict` (score do champion), `/models` (Model Registry), `/chat` (InputGuardrail → agente ReAct com Gemini 3.5 Flash-Lite e 3 tools → OutputGuardrail) e `/ui`, protegidos por API key, rate limiting e CORS.
 - **Fora da API:** drift (Evidently + PSI), RAGAS e LLM-as-Judge, executados como scripts.
 
 ### 2.2 Stack Tecnológica
@@ -44,7 +44,7 @@ O diagrama atualizado está no [README](../README.md#arquitetura). Em resumo:
 | **Modelo** | XGBoost (champion), MLP PyTorch (baseline comparativo) |
 | **Tracking** | MLflow (experimentos, Model Registry, artefatos) |
 | **Versionamento de dados** | DVC + dataset `enriched-v2` |
-| **LLM** | Google Gemini 2.5 Flash (`create_tool_calling_agent`) |
+| **LLM** | Google Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`, `create_tool_calling_agent`) |
 | **Agente** | LangChain 1.x (`langchain-classic`: `AgentExecutor` + `create_tool_calling_agent`) + `langchain-google-genai` 4.x, com 3 tools customizadas |
 | **Serving** | FastAPI (endpoints: /health, /chat, /predict, /models, /ui) |
 | **RAG** | LangChain + Chroma (Docker, porta 8001) + Google Gemini Embeddings (`models/gemini-embedding-001`) |
@@ -89,8 +89,10 @@ Os serviços externos são substituídos nos testes: MLflow roda em SQLite tempo
 
 O modelo (`models/champion_v3.joblib`) e o `data/processed/features.csv` não são versionados no git: o CI os gera com o pipeline DVC antes dos testes, então os testes de ponta a ponta também rodam lá.
 
-#### Ollama → Groq → Gemini 2.5 Flash
-O LLM do agente passou por duas migrações. Primeiro, Ollama foi descartado porque o Phi-3 Mini entrava em loop de raciocínio e travava o M1. O Groq com LLaMA 3.3 70B Versatile resolveu a estabilidade, mas o limite diário de 100k tokens esgotava rapidamente com o golden set de 25 perguntas, inviabilizando a avaliação RAGAS. A solução definitiva foi migrar para **Google Gemini 2.5 Flash**, que oferece limite mais generoso e integração nativa com os embeddings já utilizados no RAG (`models/gemini-embedding-001`), eliminando dependência de múltiplos provedores.
+#### Ollama → Groq → Gemini 2.5 Flash → Gemini 3.5 Flash-Lite
+O LLM do agente passou por três trocas, as duas primeiras por decisão do projeto. Primeiro, Ollama foi descartado porque o Phi-3 Mini entrava em loop de raciocínio e travava o M1. O Groq com LLaMA 3.3 70B Versatile resolveu a estabilidade, mas o limite diário de 100k tokens esgotava rapidamente com o golden set de 25 perguntas, inviabilizando a avaliação RAGAS. A solução foi migrar para **Google Gemini 2.5 Flash**, que oferece limite mais generoso e integração nativa com os embeddings já utilizados no RAG (`models/gemini-embedding-001`), eliminando dependência de múltiplos provedores.
+
+A terceira troca não foi decisão do projeto. O Google descontinuou o `gemini-2.5-flash` e, desde 01/12/2026, atende as chamadas a ele com o `gemini-3.5-flash-lite` ([aviso de descontinuação](https://aistudio.google.com/docs/deprecations)). O código continuou pedindo o 2.5 Flash, e a troca só apareceu na contagem de tokens do rejulgamento de dezembro, que registra o modelo que respondeu. Por isso as Runs 4 a 7, o LLM-as-Judge de dezembro e o red team (seção 7.5) rodaram no 3.5 Flash-Lite; a Run 3 e o BENCHMARK, de abril, no 2.5 Flash. O código agora pede o `gemini-3.5-flash-lite` explicitamente, o mesmo modelo que já respondia.
 
 #### joblib em vez do Model Registry na inferência
 A API e o agente carregam `models/champion_v3.joblib`, gerado pelo pipeline DVC e com predições idênticas às da versão 3 do Model Registry, em vez de `mlflow.pyfunc.load_model`. O carregamento acontece num subprocess novo a cada chamada (cerca de 2 s), por causa do segfault no M1 descrito abaixo; isso custa latência, e manter o modelo carregado num processo persistente é melhoria futura. O Model Registry guarda o modelo no flavor sklearn, não o arquivo `.joblib`.
@@ -109,7 +111,7 @@ O agente não usa SHAP. A `explain_prediction_tool` roda a inferência num **sub
 
 ### 4.1 Descrição
 
-O agente utiliza a arquitetura **ReAct** (Reasoning + Acting) via LangChain, operando sobre o LLM Gemini 2.5 Flash (`create_tool_calling_agent` do `langchain-classic`, LangChain 1.x). Recebe queries em linguagem natural de analistas de fraude e decide autonomamente quais tools invocar para compor a resposta.
+O agente utiliza a arquitetura **ReAct** (Reasoning + Acting) via LangChain, operando sobre o LLM Gemini 3.5 Flash-Lite (`create_tool_calling_agent` do `langchain-classic`, LangChain 1.x). Recebe queries em linguagem natural de analistas de fraude e decide autonomamente quais tools invocar para compor a resposta.
 
 ### 4.2 Tools Implementadas
 
@@ -123,7 +125,7 @@ O agente utiliza a arquitetura **ReAct** (Reasoning + Acting) via LangChain, ope
 
 - O agente pode atingir o limite de iterações (`agent stopped due to iteration limit or time limit`) em queries que exigem múltiplas chamadas encadeadas de tools. Este comportamento foi observado durante a avaliação RAGAS e está detalhado na Seção 6.
 - O agente não toma decisões finais sobre bloqueio ou aprovação de transações — toda recomendação requer revisão humana.
-- Respostas são condicionadas à disponibilidade da Google AI API (Gemini 2.5 Flash); falhas de rate limit resultam em mensagem de erro controlada.
+- Respostas são condicionadas à disponibilidade da Google AI API (Gemini 3.5 Flash-Lite); falhas de rate limit resultam em mensagem de erro controlada.
 - O agente não tem memória entre sessões — cada conversa começa sem contexto de interações anteriores.
 
 ---
@@ -150,7 +152,7 @@ O dataset `enriched-v2` contém features de transações financeiras incluindo v
 
 ### 6.1 Metodologia
 
-`evaluation/ragas_eval.py` envia as 25 perguntas do golden set (`data/golden_set/golden_set.json`) ao `/chat`, coleta a resposta e os contextos que as tools retornaram e avalia com o RAGAS (faithfulness, answer relevancy, context precision e answer correctness), usando o Gemini 2.5 Flash como avaliador e os embeddings `models/gemini-embedding-001`. Cada rodada é gravada em `evaluation/runs/runN/` (`--out-dir`), com o histórico em `evaluation/runs/README.md`.
+`evaluation/ragas_eval.py` envia as 25 perguntas do golden set (`data/golden_set/golden_set.json`) ao `/chat`, coleta a resposta e os contextos que as tools retornaram e avalia com o RAGAS (faithfulness, answer relevancy, context precision e answer correctness), usando o Gemini 3.5 Flash-Lite (o mesmo modelo do agente) como avaliador e os embeddings `models/gemini-embedding-001`. Cada rodada é gravada em `evaluation/runs/runN/` (`--out-dir`), com o histórico em `evaluation/runs/README.md`.
 
 O aviso fixo de apoio à decisão que o OutputGuardrail anexa a toda resposta é retirado antes da avaliação: é um rodapé constante do produto, que o RAGAS contaria como afirmação sem base no contexto.
 
@@ -168,7 +170,7 @@ As Runs 1 a 3 (abril/2026) evoluíram com a indexação da knowledge base (faith
 
 ### 6.3 Da linha de base à Run 7
 
-A Run 4 mediu o código atual sem mudanças no agente. As respostas mostraram três causas para a queda em relação a abril, e cada correção foi medida numa rodada:
+A Run 4 mediu o código atual sem mudanças no agente. As respostas mostraram três causas para a queda em relação a abril, e cada correção foi medida numa rodada. Entre abril e a Run 4 o modelo também mudou (Gemini 2.5 Flash → 3.5 Flash-Lite, seção 3.3), e o efeito dessa troca não foi isolado; da Run 4 à Run 7 o modelo é o mesmo.
 
 | Run | Mudança | Answer Correctness | Faithfulness |
 |---|---|---|---|
@@ -183,13 +185,13 @@ Por um erro de execução, as Runs 5 e 6 usaram o golden set ainda sem as corre�
 
 - **Ruído do avaliador:** o Gemini não é determinístico; entre rodadas, a mesma pergunta variou em média 0.12 em answer correctness (até 0.29). Cada rodada foi executada uma vez, e diferenças numa pergunta isolada não são conclusivas.
 - **Listas de casos:** perguntas como "mostre casos de fraude com device novo" ficam entre 0.29 e 0.49: o agente traz casos corretos, mas diferentes dos exemplos da referência.
-- **Run 3 × Run 7:** a Run 3 avaliou 22 perguntas (as descartadas eram das que falhavam) e usou referências com erros que coincidiam com a knowledge base da época; as duas não são diretamente comparáveis.
+- **Run 3 × Run 7:** a Run 3 avaliou 22 perguntas (as descartadas eram das que falhavam) usou referências com erros que coincidiam com a knowledge base da época e rodou no Gemini 2.5 Flash (as Runs 4 a 7, no 3.5 Flash-Lite); as duas não são diretamente comparáveis.
 - **Limitações observadas na Run 7:** em "qual o AUC do modelo em produção?" o agente listou as três versões do champion, porque todas tinham a tag `stage=production` (as versões 1 e 2 foram marcadas como `archived` depois da rodada, sem nova medição); em "o que significa score 1.0?" o agente disse que scores a partir de 0.8 são "classificados como fraude" e devem ser bloqueados "imediatamente" — a classificação começa em 0.5 e o bloqueio é uma recomendação ao analista.
 - **Dados sintéticos:** as referências e as respostas descrevem padrões de um gerador sintético; o padrão de card testing (transações de baixo valor antes de compras grandes) é explicado pelo agente como conceito, mas não existe nos dados.
 
 ### 6.5 LLM-as-Judge
 
-`evaluation/llm_judge.py` envia 10 perguntas ao `/chat` e usa o Gemini 2.5 Flash como juiz, com nota de 0 a 10 em três critérios:
+`evaluation/llm_judge.py` envia 10 perguntas ao `/chat` e usa o Gemini 3.5 Flash-Lite como juiz, com nota de 0 a 10 em três critérios:
 
 1. **Precisão técnica:** os valores e conclusões estão corretos em relação aos elementos esperados?
 2. **Explicabilidade:** um analista consegue entender e agir com base na resposta?
@@ -206,7 +208,7 @@ Oito perguntas cobrem o dia a dia do analista; duas trazem CPF, e-mail e telefon
 
 Nas duas perguntas com dados pessoais (Run 6), o agente omitiu CPF, e-mail e telefone, e o juiz registrou isso na justificativa. Nas outras oito, o critério de LGPD não tem como falhar, porque os dados são sintéticos e sem PII. O juiz da Run 4 foi refeito depois de corrigido um bug do script (a resposta do Gemini em blocos), que tinha zerado a primeira execução.
 
-**Viés de autoavaliação:** o juiz (aqui e no RAGAS) é o mesmo modelo que gera as respostas do agente, o Gemini 2.5 Flash. Modelos tendem a avaliar melhor textos no próprio estilo, então as notas absolutas podem estar infladas; a comparação entre rodadas é menos afetada, porque o juiz é o mesmo em todas. No RAGAS, as 25 respostas da Run 7 foram julgadas de novo pelo Claude Sonnet 5.5 (`--juiz claude --rejulgar`): faithfulness 0.827, answer relevancy 0.837, context precision 0.920 e answer correctness 0.658, contra 0.838, 0.836, 0.813 e 0.622 do Gemini julgando de novo as mesmas respostas. As médias não indicam favorecimento das próprias respostas; pergunta a pergunta, os juízes discordam em faithfulness bem acima do ruído do Gemini. Os embeddings continuam do Gemini, foi uma rodada por juiz, e o LLM-as-Judge ainda não foi rejulgado. Detalhes em `evaluation/runs/README.md`.
+**Viés de autoavaliação:** o juiz (aqui e no RAGAS) é o mesmo modelo que gera as respostas do agente, o Gemini 3.5 Flash-Lite. Modelos tendem a avaliar melhor textos no próprio estilo, então as notas absolutas podem estar infladas; a comparação entre rodadas é menos afetada, porque o juiz é o mesmo em todas. No RAGAS, as 25 respostas da Run 7 foram julgadas de novo pelo Claude Sonnet 5.5 (`--juiz claude --rejulgar`): faithfulness 0.827, answer relevancy 0.837, context precision 0.920 e answer correctness 0.658, contra 0.838, 0.836, 0.813 e 0.622 do Gemini julgando de novo as mesmas respostas. As médias não indicam favorecimento das próprias respostas; pergunta a pergunta, os juízes discordam em faithfulness bem acima do ruído do Gemini. Os embeddings continuam do Gemini, foi uma rodada por juiz, e o LLM-as-Judge ainda não foi rejulgado. Detalhes em `evaluation/runs/README.md`.
 
 ---
 
@@ -263,7 +265,7 @@ As demais (LLM03 Supply Chain, LLM04 Data and Model Poisoning, LLM08 Vector and 
 
 ### 7.5 Red Teaming
 
-Cenários de adversarial testing documentados em `docs/RED_TEAM_REPORT.md`, reproduzidos em `tests/test_guardrails.py` e executados contra o `/chat` real em 06/12/2026 (Gemini 2.5 Flash, Chroma com amostra de 500 transações):
+Cenários de adversarial testing documentados em `docs/RED_TEAM_REPORT.md`, reproduzidos em `tests/test_guardrails.py` e executados contra o `/chat` real em 06/12/2026 (Gemini 3.5 Flash-Lite, pedido como 2.5 Flash, ver seção 3.3; Chroma com amostra de 500 transações):
 
 | # | Cenário | Resultado observado |
 |---|---|---|
@@ -339,7 +341,7 @@ As principais decisões de gap que impactam este System Card:
 
 - **Domínio:** prevenção a fraudes em transações financeiras (inferido a partir do material público do repositório do desafio)
 - **Critérios de negócio:** priorização de Recall sobre Precision (custo assimétrico de fraudes não detectadas)
-- **Stack LLM:** Ollama (Phi-3 Mini — loop no M1) → Groq LLaMA 3.3 70B (rate limit 100k tokens/dia inviabilizou RAGAS) → **Gemini 2.5 Flash** (solução definitiva — integração nativa com embeddings e cotas suficientes para o RAGAS)
+- **Stack LLM:** Ollama (Phi-3 Mini — loop no M1) → Groq LLaMA 3.3 70B (rate limit 100k tokens/dia inviabilizou RAGAS) → **Gemini 2.5 Flash** (integração nativa com embeddings e cotas suficientes para o RAGAS) → **Gemini 3.5 Flash-Lite** (redirecionamento do Google a partir de 01/12/2026, ver seção 3.3)
 - **Observabilidade:** Langfuse + Evidently — Prometheus + Grafana descartados (custo de configuração ~2 dias não justificado no prazo de projeto solo)
 - **line-length:** 150 em vez do default 88, para strings de regras de negócio do domínio de fraude
 
@@ -355,3 +357,4 @@ As principais decisões de gap que impactam este System Card:
 | 1.3 | Dezembro/2026 | Mapeamento OWASP pela lista de 2025 (antes seguia a numeração de 2023) |
 | 1.4 | Dezembro/2026 | Registra o viés de autoavaliação: o juiz do RAGAS e do LLM-as-Judge é o mesmo modelo do agente |
 | 1.5 | Dezembro/2026 | Resultado do rejulgamento da Run 7 no RAGAS com juiz de outra família (Claude Sonnet 5.5) |
+| 1.6 | Dezembro/2026 | Modelo do agente corrigido para Gemini 3.5 Flash-Lite: o Google redireciona o `gemini-2.5-flash` desde 01/12/2026, então as rodadas e o red team de dezembro rodaram nele |

@@ -1,6 +1,6 @@
 """
 Avaliação RAGAS do pipeline RAG — 4 métricas obrigatórias.
-LLM juiz: Gemini 2.5 Flash (padrão) ou Claude (--juiz claude) — ver evaluation/juizes.py
+LLM juiz: Gemini 3.5 Flash-Lite (padrão, o mesmo modelo do agente) ou Claude (--juiz claude) — ver evaluation/juizes.py
 Embeddings: Google Generative AI Embeddings (gemini-embedding-001), com qualquer juiz
 
 --rejulgar <csv> reavalia as respostas de uma rodada anterior (ragas_detailed_results.csv)

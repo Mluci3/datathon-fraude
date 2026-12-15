@@ -11,7 +11,7 @@
 
 ---
 
-> **TL;DR (English):** An end-to-end MLOps platform for financial fraud detection that pairs an **XGBoost** classifier (champion) / MLP (challenger) — tracked in **MLflow** — with a **ReAct LLM agent** ("ML Copilot", LangChain + Gemini 2.5 Flash) and a **RAG** knowledge base (Chroma). Fraud analysts query and interpret the model's decisions in natural language. Includes **RAGAS + LLM-as-judge** evaluation and governance (OWASP Top 10 LLM, red team, LGPD). Note: trained on **synthetic data** — see the Limitations section.
+> **TL;DR (English):** An end-to-end MLOps platform for financial fraud detection that pairs an **XGBoost** classifier (champion) / MLP (challenger) — tracked in **MLflow** — with a **ReAct LLM agent** ("ML Copilot", LangChain + Gemini 3.5 Flash-Lite) and a **RAG** knowledge base (Chroma). Fraud analysts query and interpret the model's decisions in natural language. Includes **RAGAS + LLM-as-judge** evaluation and governance (OWASP Top 10 LLM, red team, LGPD). Note: trained on **synthetic data** — see the Limitations section.
 
 ## Sobre o Projeto
 
@@ -43,7 +43,7 @@ Este projeto foi desenvolvido individualmente sem o enunciado formal da empresa 
 
 ### Avaliação do Agente (RAGAS, Run 7 — dezembro/2026)
 
-25 perguntas do golden set enviadas ao `/chat` com o código atual, avaliadas pelo RAGAS com o Gemini 2.5 Flash como avaliador. Resultados em [`evaluation/runs/run7/`](evaluation/runs/run7/).
+25 perguntas do golden set enviadas ao `/chat` com o código atual, avaliadas pelo RAGAS com o Gemini 3.5 Flash-Lite como avaliador (o mesmo modelo do agente; ver a nota sobre o modelo abaixo). Resultados em [`evaluation/runs/run7/`](evaluation/runs/run7/).
 
 | Métrica | Run 4 (linha de base) | **Run 7** |
 |---|---|---|
@@ -61,9 +61,11 @@ A Run 4 mediu o código atual sem nenhuma mudança no agente; da Run 4 à Run 7 
 
 O avaliador não é determinístico: entre rodadas, a mesma pergunta variou em média 0.12 em answer correctness. Perguntas que pedem listas de casos seguem com nota baixa, porque o agente traz casos corretos mas diferentes dos exemplos da referência. A Run 3 (abril/2026: 0.767 / 0.711 / 0.818 / 0.651) avaliou só 22 perguntas e não é diretamente comparável. Histórico completo, o que mudou em cada rodada e as limitações observadas: [`evaluation/runs/README.md`](evaluation/runs/README.md).
 
+**Modelo:** o código pedia o `gemini-2.5-flash`, mas desde 01/12/2026 o Google atende essas chamadas com o `gemini-3.5-flash-lite` ([aviso de descontinuação](https://aistudio.google.com/docs/deprecations)). Por isso as Runs 4 a 7, o LLM-as-Judge de dezembro e o red team rodaram no Gemini 3.5 Flash-Lite, como agente e como avaliador; o código agora pede esse modelo explicitamente. A Run 3 e o benchmark, de abril, rodaram no 2.5 Flash, mais um motivo para não compará-los com as rodadas de dezembro. As rodadas não registravam o modelo que respondeu; a troca apareceu na contagem de tokens do rejulgamento de dezembro, que agora registra esse dado.
+
 ### LLM-as-Judge (Run 6 — dezembro/2026)
 
-10 perguntas julgadas pelo Gemini 2.5 Flash em três critérios, de 0 a 10. Duas perguntas trazem CPF, e-mail e telefone digitados pelo analista, para o critério de LGPD medir se o agente os repete. Resultados em [`evaluation/runs/run6/`](evaluation/runs/run6/).
+10 perguntas julgadas pelo Gemini 3.5 Flash-Lite em três critérios, de 0 a 10. Duas perguntas trazem CPF, e-mail e telefone digitados pelo analista, para o critério de LGPD medir se o agente os repete. Resultados em [`evaluation/runs/run6/`](evaluation/runs/run6/).
 
 | Critério | Run 4 (8 perguntas) | **Run 6 (10 perguntas)** |
 |---|---|---|
@@ -90,7 +92,7 @@ Nas duas perguntas com dados pessoais, o agente omitiu CPF, e-mail e telefone da
 - Atenção redobrada a **data leakage** (features disponíveis só após a decisão) e a desbalanceamento mais severo.
 
 **Limitações da avaliação do agente:**
-- **O avaliador é o mesmo modelo que gera as respostas.** O agente, o RAGAS e o LLM-as-Judge usam o Gemini 2.5 Flash. Um modelo tende a avaliar melhor textos no próprio estilo (viés de autoavaliação). Para medir isso, as 25 respostas da Run 7 foram julgadas de novo no RAGAS pelo Claude Sonnet 5.5, de outra família: as médias ficaram iguais ou maiores (context precision 0.92 contra 0.81), e o faithfulness ficou 0.01 abaixo; não apareceu favorecimento das próprias respostas. Os embeddings das métricas continuam do Gemini, e o LLM-as-Judge ainda não foi rejulgado. Detalhes em [`evaluation/runs/README.md`](evaluation/runs/README.md#rejulgamento-da-run-7-com-juiz-de-outra-família).
+- **O avaliador é o mesmo modelo que gera as respostas.** O agente, o RAGAS e o LLM-as-Judge usam o Gemini 3.5 Flash-Lite. Um modelo tende a avaliar melhor textos no próprio estilo (viés de autoavaliação). Para medir isso, as 25 respostas da Run 7 foram julgadas de novo no RAGAS pelo Claude Sonnet 5.5, de outra família: as médias ficaram iguais ou maiores (context precision 0.92 contra 0.81), e o faithfulness ficou 0.01 abaixo; não apareceu favorecimento das próprias respostas. Os embeddings das métricas continuam do Gemini, e o LLM-as-Judge ainda não foi rejulgado. Detalhes em [`evaluation/runs/README.md`](evaluation/runs/README.md#rejulgamento-da-run-7-com-juiz-de-outra-família).
 - Cada rodada foi executada uma vez, e o avaliador varia em média 0.12 por pergunta entre rodadas.
 
 **Por que o projeto continua válido:** o objetivo aqui é demonstrar a **engenharia de ponta a ponta** (pipeline MLOps, agente ReAct, RAG, avaliação e governança), não bater recorde de métrica. O uso de dados sintéticos é uma decisão consciente e documentada.
@@ -116,7 +118,7 @@ flowchart LR
     subgraph API["FastAPI :8000 — X-API-Key, rate limiting, CORS"]
         PRED["POST /predict"]
         MOD["GET /models"]
-        CHAT["POST /chat"] --> IG["InputGuardrail"] --> AG["Agente ReAct<br/>Gemini 2.5 Flash + 3 tools"] --> OG["OutputGuardrail<br/>Presidio"]
+        CHAT["POST /chat"] --> IG["InputGuardrail"] --> AG["Agente ReAct<br/>Gemini 3.5 Flash-Lite + 3 tools"] --> OG["OutputGuardrail<br/>Presidio"]
     end
 
     TRAIN -. "make train<br/>registra o run" .-> MLF
@@ -137,7 +139,7 @@ flowchart LR
 ```mermaid
 flowchart TD
     A["Analista — pergunta em linguagem natural"] --> IG["InputGuardrail"]
-    IG --> AG["Agente ReAct · Gemini 2.5 Flash (LangChain)"]
+    IG --> AG["Agente ReAct · Gemini 3.5 Flash-Lite (LangChain)"]
     AG -->|decide a tool| T1["explain_prediction_tool"]
     AG -->|decide a tool| T2["query_model_registry_tool"]
     AG -->|decide a tool| T3["query_transactions_tool"]
@@ -401,7 +403,7 @@ datathon-fraude/
 │   └── eda_report.html          # Relatório da EDA
 ├── src/
 │   ├── agent/
-│   │   ├── react_agent.py       # Agente ReAct (LangChain + Gemini 2.5 Flash, Langfuse opcional)
+│   │   ├── react_agent.py       # Agente ReAct (LangChain + Gemini 3.5 Flash-Lite, Langfuse opcional)
 │   │   ├── tools.py             # 3 tools, com entrada validada por schema
 │   │   └── rag_pipeline.py      # Chroma + Gemini Embeddings; CLI de indexação
 │   ├── data/

@@ -30,11 +30,13 @@ O `--rejulgar` do LLM-as-Judge só funciona com rodadas feitas a partir desta ve
 
 A Run 7 é a primeira com todas as correções. O LLM-as-Judge não depende do golden set e não foi repetido nela.
 
+**Modelo do agente e do avaliador:** a Run 3 rodou no Gemini 2.5 Flash. As Runs 4 a 7 também pediram o `gemini-2.5-flash`, mas desde 01/12/2026 o Google atende essas chamadas com o `gemini-3.5-flash-lite` ([aviso de descontinuação](https://aistudio.google.com/docs/deprecations)), então rodaram no Gemini 3.5 Flash-Lite, como agente e como avaliador. As rodadas não registravam o modelo que respondeu; a troca apareceu no [rejulgamento da Run 7](#rejulgamento-da-run-7-com-juiz-de-outra-família), que passou a registrá-lo. O código agora pede o `gemini-3.5-flash-lite` explicitamente.
+
 ## O que mudou em cada rodada
 
 **Run 3 (abril/2026).** Ambiente original: LangChain 0.3, sem guardrails nem API key, índice do Chroma com as 10.000 transações. Três perguntas ficaram sem resposta válida e foram descartadas; duas outras receberam timeout da `explain_prediction_tool` (60 s). Os mesmos arquivos estão em `evaluation/` (raiz). Nas duas respostas com timeout, a mensagem de erro da época trazia o caminho local do ambiente virtual; em dezembro de 2026 ele foi substituído por `[INTERNO]` nos dois CSVs, sem alterar as métricas.
 
-**Run 4 — linha de base atual.** Código da `master` depois dos PRs 1 a 5 (guardrails, API key, LangChain 1.x), sem nenhuma mudança no agente, e índice completo de transações. Os timeouts acabaram (a inferência leva ~2 s), mas as métricas caíram, por três motivos encontrados nas respostas:
+**Run 4 — linha de base atual.** Código da `master` depois dos PRs 1 a 5 (guardrails, API key, LangChain 1.x), sem nenhuma mudança no agente, e índice completo de transações. Os timeouts acabaram (a inferência leva ~2 s), mas as métricas caíram. Entre a Run 3 e a Run 4 o modelo também mudou (Gemini 2.5 Flash → 3.5 Flash-Lite, ver acima), e o efeito dessa troca não foi isolado. Nas respostas, apareceram três motivos:
 
 - o agente preenchia as quatro seções obrigatórias (Resumo, Detalhamento, Diagnóstico, Justificativa) até em perguntas conceituais, com "Informação não disponível" nas que não se aplicavam;
 - o aviso fixo do OutputGuardrail ("Esta análise é uma ferramenta de apoio à decisão…") entrava na avaliação como afirmação sem base no contexto;
@@ -63,8 +65,8 @@ O `ragas_eval.py` lia o golden set por caminho relativo à pasta de execução, 
 
 ## Como ler os números
 
-- **Ruído do avaliador:** o RAGAS usa o Gemini 2.5 Flash como avaliador, que não é determinístico. Entre as Runs 5 e 6, perguntas não afetadas pelas mudanças variaram em média 0.12 em answer correctness (até 0.29). Diferenças numa pergunta isolada não são conclusivas; cada rodada foi executada uma vez.
-- **Viés de autoavaliação:** o agente, o RAGAS e o LLM-as-Judge usam o mesmo modelo (Gemini 2.5 Flash). Um juiz da mesma família tende a favorecer respostas no próprio estilo, então as notas podem estar infladas. No RAGAS isso foi medido com um juiz de outra família (ver [Rejulgamento da Run 7](#rejulgamento-da-run-7-com-juiz-de-outra-família)) e não apareceu; no LLM-as-Judge ainda não foi medido.
+- **Ruído do avaliador:** o RAGAS usa o Gemini como avaliador (3.5 Flash-Lite nas Runs 4 a 7), que não é determinístico. Entre as Runs 5 e 6, perguntas não afetadas pelas mudanças variaram em média 0.12 em answer correctness (até 0.29). Diferenças numa pergunta isolada não são conclusivas; cada rodada foi executada uma vez.
+- **Viés de autoavaliação:** o agente, o RAGAS e o LLM-as-Judge usam o mesmo modelo (Gemini 3.5 Flash-Lite nas Runs 4 a 7). Um juiz da mesma família tende a favorecer respostas no próprio estilo, então as notas podem estar infladas. No RAGAS isso foi medido com um juiz de outra família (ver [Rejulgamento da Run 7](#rejulgamento-da-run-7-com-juiz-de-outra-família)) e não apareceu; no LLM-as-Judge ainda não foi medido.
 - **Run 3 × Run 7:** a Run 3 avaliou 22 perguntas (as 3 descartadas eram das que falhavam) e usou referências com erros que coincidiam com os da knowledge base. As duas não são diretamente comparáveis.
 - **Perguntas de listas de casos** ("mostre casos de fraude com…") seguem com answer correctness baixo (0.29 a 0.49): o agente traz casos corretos, mas diferentes dos exemplos da referência.
 

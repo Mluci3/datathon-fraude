@@ -1,10 +1,11 @@
 """
 Modelos usados como juiz na avaliação (RAGAS e LLM-as-Judge).
 
-O agente responde com o Gemini 2.5 Flash. Julgar com o mesmo modelo tende a favorecer respostas
+O agente responde com o Gemini 3.5 Flash-Lite. Julgar com o mesmo modelo tende a favorecer respostas
 no estilo dele (viés de autoavaliação), então os scripts aceitam um juiz de outra família:
 
-- gemini: Gemini 2.5 Flash, o mesmo modelo do agente (juiz das Runs 3 a 7)
+- gemini: o mesmo modelo do agente, Gemini 3.5 Flash-Lite (juiz das Runs 4 a 7, pedido como
+  gemini-2.5-flash e redirecionado pelo Google; a Run 3, de abril, usou o 2.5 Flash de fato)
 - claude: Claude, da Anthropic (modelo em JUDGE_CLAUDE_MODEL; padrão claude-sonnet-5-5)
 
 Com --rejulgar, as mesmas respostas são avaliadas por outro juiz sem chamar o agente de novo.
@@ -18,13 +19,14 @@ from typing import Any
 from langchain_core.language_models.chat_models import BaseChatModel
 
 JUIZES = ("gemini", "claude")
+GEMINI_MODEL = "gemini-3.5-flash-lite"  # o mesmo de src/agent/react_agent.py
 CLAUDE_MODEL_PADRAO = "claude-sonnet-5-5"
 
 
 def nome_do_modelo(juiz: str) -> str:
     """Identificador do modelo, para registrar nos resultados."""
     if juiz == "gemini":
-        return "gemini-2.5-flash"
+        return GEMINI_MODEL
     if juiz == "claude":
         return os.getenv("JUDGE_CLAUDE_MODEL", CLAUDE_MODEL_PADRAO)
     raise ValueError(f"Juiz desconhecido: {juiz}. Opções: {', '.join(JUIZES)}")
