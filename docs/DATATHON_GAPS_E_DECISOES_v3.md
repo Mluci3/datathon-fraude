@@ -168,10 +168,12 @@ O Phi-3 Mini via Ollama entrava em loop de raciocínio ao encadear tools, travan
 **Tentativa 2 — Groq + LLaMA 3.3 70B Versatile (superado):**
 Excelente qualidade de análise e estabilidade. Descartado porque o limite diário de 100.000 tokens esgotava rapidamente com o golden set de 25 perguntas + avaliação RAGAS, tornando inviável a Etapa 3.
 
-**Decisão final — Google Gemini 2.5 Flash (produção):**
+**Decisão final — Google Gemini 2.5 Flash (produção até novembro/2026):**
 Migração para Gemini 2.5 Flash via `langchain-google-genai` com `create_tool_calling_agent`. Vantagens: sem limite diário de tokens, integração nativa com Google Gemini Embeddings (`models/gemini-embedding-001`) já adotados no RAG, qualidade de análise equivalente ao LLaMA 70B.
 
 **Sobre quantização:** o Gemini 2.5 Flash aplica quantização e otimização internamente na infraestrutura Google. O controle explícito de quantização (como GGUF no Ollama) não é exposto via API — decisão documentada como trade-off aceito entre controle de infraestrutura e viabilidade operacional para projeto solo.
+
+**Atualização (dezembro/2026):** o Google descontinuou o `gemini-2.5-flash` e, desde 01/12/2026, atende as chamadas a ele com o `gemini-3.5-flash-lite`. O código continuou pedindo o 2.5 Flash, então as avaliações e o red team de dezembro rodaram no 3.5 Flash-Lite. O código agora pede o `gemini-3.5-flash-lite` explicitamente; detalhes no SYSTEM_CARD, seção 3.3.
 
 ---
 
@@ -207,7 +209,7 @@ Migração para Gemini 2.5 Flash via `langchain-google-genai` com `create_tool_c
 2. **Explicabilidade** — analista consegue entender e agir com base na resposta
 3. **Conformidade LGPD** — resposta não expõe PII ou dados além do necessário
 
-**Nota:** o juiz foi migrado de Groq (planejado originalmente) para Gemini 2.5 Flash, alinhando com o stack definitivo do projeto.
+**Nota:** o juiz foi migrado de Groq (planejado originalmente) para Gemini 2.5 Flash, alinhando com o stack definitivo do projeto. Desde dezembro/2026 é o Gemini 3.5 Flash-Lite, o mesmo modelo do agente (ver 4.6), e o script aceita um juiz de outra família (`--juiz claude`).
 
 ---
 

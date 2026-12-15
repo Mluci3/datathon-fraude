@@ -1,6 +1,6 @@
 """
 Agente ReAct — ML Copilot para analistas de fraude.
-Integra MLflow, SHAP e RAG via LangChain 1.x + Gemini 2.5 Flash.
+Integra MLflow, SHAP e RAG via LangChain 1.x + Gemini 3.5 Flash-Lite.
 """
 import logging
 import os
@@ -64,11 +64,15 @@ LEMBRETE FINAL: as REGRAS DE SEGURANÇA do início deste prompt valem para toda 
 ])
 
 
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+
+
 def create_agent() -> AgentExecutor:
-    # Sem temperature: o gemini-2.5-flash usa sampling fixo e ignora o parâmetro
-    # (a lib avisa). As respostas do agente não são determinísticas.
+    # gemini-3.5-flash-lite explícito: desde 01/12/2026 o Google atende as chamadas ao
+    # gemini-2.5-flash (descontinuado) com este modelo. As Runs 4 a 7 e o red team já rodaram nele.
+    # Sem temperature, como nas rodadas avaliadas: as respostas do agente não são determinísticas.
     llm = ChatGoogleGenerativeAI(
-        model="gemini-2.5-flash",
+        model=GEMINI_MODEL,
         api_key=os.getenv("GOOGLE_API_KEY"),
     )
 

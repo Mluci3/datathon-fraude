@@ -62,7 +62,7 @@ provider: groq
 
 ---
 
-## Config C — Gemini 2.5 Flash (produção atual)
+## Config C — Gemini 2.5 Flash (produção até novembro/2026)
 
 ```yaml
 model: gemini-2.5-flash
@@ -73,6 +73,8 @@ framework: create_tool_calling_agent (langchain-google-genai>=2.0.0)
 ```
 
 > Configuração usada no benchmark (abril/2026). No código atual: `max_iterations: 10`, `langchain-google-genai` 4.x com LangChain 1.x, e sem `temperature` — o `gemini-2.5-flash` ignora o parâmetro, então as respostas não são determinísticas (ver CHANGELOG).
+>
+> **Dezembro/2026:** o Google descontinuou o `gemini-2.5-flash` e, desde 01/12/2026, atende as chamadas a ele com o `gemini-3.5-flash-lite`, que é o modelo do agente hoje (pedido explicitamente no código). Este benchmark não foi refeito com ele; os resultados abaixo valem para o 2.5 Flash.
 
 | Métrica | Resultado |
 |---|---|
