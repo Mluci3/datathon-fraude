@@ -1,6 +1,6 @@
 # System Card — datathon-fraude
 
-**Versão do documento:** 1.4  
+**Versão do documento:** 1.5  
 **Data:** Abril de 2026, revisado em dezembro de 2026  
 **Autora:** Maria L F de Araujo — Turma 6MLET, FIAP/PosTech  
 **Repositório:** github.com/Mluci3/datathon-fraude  
@@ -206,7 +206,7 @@ Oito perguntas cobrem o dia a dia do analista; duas trazem CPF, e-mail e telefon
 
 Nas duas perguntas com dados pessoais (Run 6), o agente omitiu CPF, e-mail e telefone, e o juiz registrou isso na justificativa. Nas outras oito, o critério de LGPD não tem como falhar, porque os dados são sintéticos e sem PII. O juiz da Run 4 foi refeito depois de corrigido um bug do script (a resposta do Gemini em blocos), que tinha zerado a primeira execução.
 
-**Viés de autoavaliação:** o juiz (aqui e no RAGAS) é o mesmo modelo que gera as respostas do agente, o Gemini 2.5 Flash. Modelos tendem a avaliar melhor textos no próprio estilo, então as notas absolutas podem estar infladas; a comparação entre rodadas é menos afetada, porque o juiz é o mesmo em todas. Falta repetir o julgamento das mesmas respostas com um juiz de outra família de modelo.
+**Viés de autoavaliação:** o juiz (aqui e no RAGAS) é o mesmo modelo que gera as respostas do agente, o Gemini 2.5 Flash. Modelos tendem a avaliar melhor textos no próprio estilo, então as notas absolutas podem estar infladas; a comparação entre rodadas é menos afetada, porque o juiz é o mesmo em todas. No RAGAS, as 25 respostas da Run 7 foram julgadas de novo pelo Claude Sonnet 5.5 (`--juiz claude --rejulgar`): faithfulness 0.827, answer relevancy 0.837, context precision 0.920 e answer correctness 0.658, contra 0.838, 0.836, 0.813 e 0.622 do Gemini julgando de novo as mesmas respostas. As médias não indicam favorecimento das próprias respostas; pergunta a pergunta, os juízes discordam em faithfulness bem acima do ruído do Gemini. Os embeddings continuam do Gemini, foi uma rodada por juiz, e o LLM-as-Judge ainda não foi rejulgado. Detalhes em `evaluation/runs/README.md`.
 
 ---
 
@@ -354,3 +354,4 @@ As principais decisões de gap que impactam este System Card:
 | 1.2 | Dezembro/2026 | Avaliação refeita no ambiente atual (Runs 4 a 7): metodologia, resultados, mudanças medidas e limitações; LLM-as-Judge com 10 perguntas, duas com dados pessoais |
 | 1.3 | Dezembro/2026 | Mapeamento OWASP pela lista de 2025 (antes seguia a numeração de 2023) |
 | 1.4 | Dezembro/2026 | Registra o viés de autoavaliação: o juiz do RAGAS e do LLM-as-Judge é o mesmo modelo do agente |
+| 1.5 | Dezembro/2026 | Resultado do rejulgamento da Run 7 no RAGAS com juiz de outra família (Claude Sonnet 5.5) |

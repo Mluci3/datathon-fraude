@@ -1,6 +1,6 @@
 # Plano de Conformidade LGPD — datathon-fraude
 
-**Versão do documento:** 1.2  
+**Versão do documento:** 1.3  
 **Data:** Abril de 2026, revisado em dezembro de 2026  
 **Autora:** Maria L F de Araujo — Turma 6MLET, FIAP/PosTech  
 **Repositório:** github.com/Mluci3/datathon-fraude  
@@ -157,6 +157,7 @@ Com os dados sintéticos do projeto, não há transferência de dados pessoais. 
 |---|---|---|---|
 | Google AI (Gemini API) | EUA | Perguntas do analista e saídas das tools enviadas ao LLM (podem conter IDs de transação) | Art. 33, II, b — cláusulas-padrão contratuais aprovadas pela ANPD (Resolução CD/ANPD nº 19/2024). Não há decisão de adequação da ANPD para os EUA |
 | Langfuse Cloud | UE — Irlanda (`cloud.langfuse.com`, região padrão) ou EUA — Oregon (`us.cloud.langfuse.com`), conforme `LANGFUSE_BASE_URL`; a conta existe só na região em que foi criada | Traces do agente | UE: Art. 33, I — grau de proteção adequado reconhecido pela Resolução CD/ANPD nº 32/2026. EUA: Art. 33, II, b |
+| Anthropic API (Claude) | EUA (sede da Anthropic; o projeto não fixa a região de processamento) | Só na avaliação, quando executada com `--juiz claude`: perguntas do golden set, respostas do agente, contextos recuperados e referências. Não participa do atendimento ao analista | Art. 33, II, b — cláusulas-padrão contratuais (Resolução CD/ANPD nº 19/2024). Com os dados do projeto, o envio é de dados sintéticos; o CPF, o e-mail e o telefone dos dois casos de LGPD do LLM-as-Judge são fictícios |
 | Groq API | EUA | Perguntas (versão anterior, fora de uso) | Não se aplica |
 
 O Art. 33, I cobre países ou organismos internacionais com grau de proteção reconhecido como adequado pela ANPD; até a revisão deste documento, a única decisão de adequação é a da União Europeia (Resolução CD/ANPD nº 32/2026). O Art. 33, II cobre as garantias oferecidas pelo controlador — cláusulas contratuais específicas, cláusulas-padrão contratuais, normas corporativas globais e selos ou certificados —, regulamentadas pela Resolução CD/ANPD nº 19/2024, cujo prazo para incorporar as cláusulas-padrão aos contratos terminou em agosto de 2025.
@@ -197,3 +198,4 @@ Para fins acadêmicos deste projeto, a autora assume o papel de encarregada de d
 | 1.0 | Abril/2026 | Versão inicial — entrega Datathon Fase 05 |
 | 1.1 | Dezembro/2026 | Revisão contra o código: dados pessoais no dataset (pseudônimos e quasi-identificadores), logs, retenção, armazenamento, explicabilidade e direitos dos titulares descritos como implementados; placeholders preenchidos |
 | 1.2 | Dezembro/2026 | Transferência internacional (Seção 8): base legal corrigida — adequação é o Art. 33, I, e não há decisão de adequação para os EUA; Gemini pelo Art. 33, II, b (cláusulas-padrão, Resolução CD/ANPD nº 19/2024); Langfuse conforme a região (UE coberta pela Resolução CD/ANPD nº 32/2026) |
+| 1.3 | Dezembro/2026 | Seção 8: Anthropic API (Claude) como destinatário na avaliação com juiz de outra família de modelo |

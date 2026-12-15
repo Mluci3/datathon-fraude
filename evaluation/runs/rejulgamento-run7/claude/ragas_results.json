@@ -1,0 +1,21 @@
+{
+  "faithfulness": 0.8271,
+  "answer_relevancy": 0.8367,
+  "context_precision": 0.92,
+  "answer_correctness": 0.6582,
+  "n_samples": 25,
+  "n_skipped": 0,
+  "juiz": "claude-sonnet-5-5",
+  "juiz_respondido_por": [
+    "claude-sonnet-5-5"
+  ],
+  "embeddings": "gemini-embedding-001",
+  "respostas": "evaluation/runs/run7/ragas_detailed_results.csv",
+  "tokens_juiz": {
+    "claude-sonnet-5-5": {
+      "entrada": 290734,
+      "saida": 93662
+    }
+  },
+  "duracao_avaliacao_s": 259.7
+}

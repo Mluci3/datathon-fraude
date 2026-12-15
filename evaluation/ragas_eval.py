@@ -1,28 +1,34 @@
 """
 Avaliação RAGAS do pipeline RAG — 4 métricas obrigatórias.
-LLM juiz: Gemini 2.5 Flash (Google)
-Embeddings: Google Generative AI Embeddings (gemini-embedding-001)
+LLM juiz: Gemini 2.5 Flash (padrão) ou Claude (--juiz claude) — ver evaluation/juizes.py
+Embeddings: Google Generative AI Embeddings (gemini-embedding-001), com qualquer juiz
+
+--rejulgar <csv> reavalia as respostas de uma rodada anterior (ragas_detailed_results.csv)
+sem chamar o agente: as mesmas respostas, só o juiz muda.
 
 Correções v2:
 - Embedding corrigido para models/gemini-embedding-001 (era embedding-001 descontinuado)
 - Contexto capturado dinamicamente via API ao invés de contexto estático do golden set
   (contexto estático curto causava faithfulness baixo — agente respondia além do contexto)
 """
+import ast
 import json
 import logging
 import os
 import sys
 import time
 from pathlib import Path
-import requests
-import pandas as pd
-from dotenv import load_dotenv
 
-from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
+import pandas as pd
+import requests
+from dotenv import load_dotenv
+from langchain_core.callbacks import get_usage_metadata_callback
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
 # O aviso fixo do OutputGuardrail vem de src/; o script roda a partir da raiz ou de evaluation/.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from src.guardrails.output_guardrail import DISCLAIMER  # noqa: E402
+from evaluation.juizes import JUIZES, claude_terminou, criar_juiz, nome_do_modelo
+from src.guardrails.output_guardrail import DISCLAIMER
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
@@ -103,20 +109,35 @@ def query_agent_with_context(question: str, retries: int = 2) -> tuple[str, list
     return "", []
 
 
-def evaluate_rag(golden_set_path: str = GOLDEN_SET_PATH, out_dir: str = "evaluation") -> dict:
-    """Avalia o pipeline RAG usando Gemini como juiz."""
-    from ragas import evaluate
-    from ragas.dataset_schema import SingleTurnSample, EvaluationDataset
-    from ragas.metrics import Faithfulness, AnswerRelevancy, ContextPrecision, AnswerCorrectness
-    from ragas.llms import LangchainLLMWrapper
-    from ragas.embeddings import LangchainEmbeddingsWrapper
+def carregar_amostras(csv_path: str, limite: int | None = None) -> list:
+    """Amostras de uma rodada anterior: pergunta, resposta, contextos e referência, sem chamar o agente."""
+    from ragas.dataset_schema import SingleTurnSample
+
+    df = pd.read_csv(csv_path)
+    if limite:
+        df = df.head(limite)
+    return [
+        SingleTurnSample(
+            user_input=row["user_input"],
+            response=row["response"],
+            retrieved_contexts=ast.literal_eval(row["retrieved_contexts"]),
+            reference=row["reference"],
+        )
+        for _, row in df.iterrows()
+    ]
+
+
+def coletar_amostras(golden_set_path: str, limite: int | None = None) -> tuple[list, int]:
+    """Envia as perguntas do golden set ao /chat e monta as amostras."""
+    from ragas.dataset_schema import SingleTurnSample
 
     with open(golden_set_path) as f:
         golden_set = json.load(f)
+    if limite:
+        golden_set = golden_set[:limite]
 
     samples = []
     skipped = 0
-
     for i, item in enumerate(golden_set):
         question = item["question"]
         logger.info("Pergunta %d/%d: %s", i + 1, len(golden_set), question[:60])
@@ -157,24 +178,47 @@ def evaluate_rag(golden_set_path: str = GOLDEN_SET_PATH, out_dir: str = "evaluat
             time.sleep(4)
 
     logger.info("%d pares válidos | %d ignorados", len(samples), skipped)
+    return samples, skipped
+
+
+def evaluate_rag(
+    golden_set_path: str = GOLDEN_SET_PATH,
+    out_dir: str = "evaluation",
+    juiz: str = "gemini",
+    rejulgar: str | None = None,
+    limite: int | None = None,
+) -> dict:
+    """Avalia o pipeline RAG com o juiz escolhido (gemini ou claude)."""
+    from ragas import evaluate
+    from ragas.dataset_schema import EvaluationDataset
+    from ragas.embeddings import LangchainEmbeddingsWrapper
+    from ragas.llms import LangchainLLMWrapper
+    from ragas.metrics import AnswerCorrectness, AnswerRelevancy, ContextPrecision, Faithfulness
+
+    if rejulgar:
+        samples = carregar_amostras(rejulgar, limite)
+        skipped = 0
+        logger.info("Rejulgando %d respostas de %s", len(samples), rejulgar)
+    else:
+        samples, skipped = coletar_amostras(golden_set_path, limite)
 
     # ─────────────────────────────────────────────
     # CORREÇÃO 3: embedding correto (gemini-embedding-001, não embedding-001)
     # embedding-001 está descontinuado e retornava vetores inválidos
     # causando NaN em answer_relevancy e answer_correctness
     # ─────────────────────────────────────────────
-    llm = ChatGoogleGenerativeAI(
-        model="gemini-2.5-flash",
-        temperature=0.0,
-        api_key=os.getenv("GOOGLE_API_KEY"),
-    )
+    llm = criar_juiz(juiz)
 
     embeddings = GoogleGenerativeAIEmbeddings(
         model="models/gemini-embedding-001",   # ← CORRIGIDO
         api_key=os.getenv("GOOGLE_API_KEY"),
     )
 
-    ragas_llm = LangchainLLMWrapper(llm)
+    # Com o Claude: sem temperature e com o verificador de resposta completa (ver evaluation/juizes.py)
+    if juiz == "claude":
+        ragas_llm = LangchainLLMWrapper(llm, bypass_temperature=True, is_finished_parser=claude_terminou)
+    else:
+        ragas_llm = LangchainLLMWrapper(llm)
     ragas_embeddings = LangchainEmbeddingsWrapper(embeddings)
 
     dataset = EvaluationDataset(samples=samples)
@@ -186,14 +230,32 @@ def evaluate_rag(golden_set_path: str = GOLDEN_SET_PATH, out_dir: str = "evaluat
         AnswerCorrectness(llm=ragas_llm, embeddings=ragas_embeddings),
     ]
 
-    logger.info("Iniciando avaliação RAGAS (Juiz Gemini 2.5 Flash)...")
+    logger.info("Iniciando avaliação RAGAS (juiz: %s)...", nome_do_modelo(juiz))
 
-    result = evaluate(
-        dataset=dataset,
-        metrics=metrics,
-        llm=ragas_llm,
-        embeddings=ragas_embeddings,
-    )
+    inicio = time.monotonic()
+    with get_usage_metadata_callback() as uso:
+        result = evaluate(
+            dataset=dataset,
+            metrics=metrics,
+            llm=ragas_llm,
+            embeddings=ragas_embeddings,
+        )
+    duracao_s = round(time.monotonic() - inicio, 1)
+    # Tokens do juiz por modelo (entrada e saída), para estimar o custo da rodada
+    tokens_juiz = {
+        modelo: {"entrada": u.get("input_tokens", 0), "saida": u.get("output_tokens", 0)}
+        for modelo, u in uso.usage_metadata.items()
+    }
+    logger.info("Tokens do juiz: %s | duração da avaliação: %.0fs", tokens_juiz, duracao_s)
+    # O fornecedor pode atender com outro modelo (ex.: desde 01/12/2026 o Google redireciona o
+    # gemini-2.5-flash para o gemini-3.5-flash-lite). Registra o modelo que de fato respondeu.
+    modelos_que_responderam = sorted(tokens_juiz)
+    if modelos_que_responderam and modelos_que_responderam != [nome_do_modelo(juiz)]:
+        logger.warning(
+            "Modelo pedido: %s | modelo que respondeu: %s",
+            nome_do_modelo(juiz),
+            ", ".join(modelos_que_responderam),
+        )
 
     logger.info("Avaliação concluída. Processando resultados...")
 
@@ -221,6 +283,16 @@ def evaluate_rag(golden_set_path: str = GOLDEN_SET_PATH, out_dir: str = "evaluat
             return round(series.mean(), 4)
         return float("nan")
 
+    # O RAGAS não propaga erros do juiz (chave inválida, recusa, resposta incompleta): a métrica vira NaN.
+    # Se uma métrica inteira saiu em NaN, a rodada não serve e não deve ser registrada como resultado.
+    metricas = ["faithfulness", "answer_relevancy", "context_precision", "answer_correctness"]
+    vazias = [m for m in metricas if m in df_results.columns and pd.to_numeric(df_results[m], errors="coerce").isna().all()]
+    if vazias:
+        raise SystemExit(
+            f"Métricas sem nenhum valor ({', '.join(vazias)}): o juiz falhou em todas as amostras. "
+            "Veja os avisos do RAGAS no log (credencial, recusa ou resposta incompleta)."
+        )
+
     scores = {
         "faithfulness": safe_mean(df_results, "faithfulness"),
         "answer_relevancy": safe_mean(df_results, "answer_relevancy"),
@@ -228,6 +300,12 @@ def evaluate_rag(golden_set_path: str = GOLDEN_SET_PATH, out_dir: str = "evaluat
         "answer_correctness": safe_mean(df_results, "answer_correctness"),
         "n_samples": len(samples),
         "n_skipped": skipped,
+        "juiz": nome_do_modelo(juiz),
+        "juiz_respondido_por": modelos_que_responderam,
+        "embeddings": "gemini-embedding-001",
+        "respostas": rejulgar or "coletadas do /chat nesta rodada",
+        "tokens_juiz": tokens_juiz,
+        "duracao_avaliacao_s": duracao_s,
     }
 
     logger.info("Scores finais: %s", scores)
@@ -240,11 +318,17 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Avaliação RAGAS do agente via /chat.")
     parser.add_argument("--out-dir", default="evaluation",
                         help="Pasta dos resultados (ex.: evaluation/runs/run4). Padrão: evaluation/")
+    parser.add_argument("--juiz", choices=JUIZES, default="gemini",
+                        help="Modelo juiz: gemini (o mesmo do agente) ou claude. Padrão: gemini")
+    parser.add_argument("--rejulgar", metavar="CSV",
+                        help="Reavalia as respostas de um ragas_detailed_results.csv, sem chamar o agente")
+    parser.add_argument("--limite", type=int,
+                        help="Avalia só as N primeiras perguntas (teste rápido)")
     args = parser.parse_args()
     os.makedirs(args.out_dir, exist_ok=True)
     try:
-        scores = evaluate_rag(out_dir=args.out_dir)
-        print("\n=== RAGAS Results (Gemini Judge) ===")
+        scores = evaluate_rag(out_dir=args.out_dir, juiz=args.juiz, rejulgar=args.rejulgar, limite=args.limite)
+        print(f"\n=== RAGAS Results (juiz: {scores['juiz']}) ===")
         for k, v in scores.items():
             if isinstance(v, float):
                 status = "✅" if v >= 0.7 else "⚠️"
