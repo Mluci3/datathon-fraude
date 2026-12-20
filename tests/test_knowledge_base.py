@@ -4,6 +4,8 @@ import json
 import re
 from pathlib import Path
 
+from src.contracts import LIMIAR_BLOQUEIO, LIMIAR_FRAUDE
+
 KB_PATH = Path(__file__).resolve().parents[1] / "data" / "knowledge_base" / "knowledge_base.json"
 
 
@@ -25,8 +27,8 @@ def test_kb_nao_manda_bloquear_imediatamente():
         assert not re.search(r"bloque\w*[^.]*imediat|imediat\w*[^.]*bloque", doc["text"], re.IGNORECASE), doc["id"]
 
 
-def test_kb_protocolo_de_decisao_coincide_com_a_tool():
-    # Os mesmos limiares de src/agent/tools.py: FRAUDE a partir de 0.5; BLOQUEAR a partir de 0.8.
+def test_kb_protocolo_de_decisao_coincide_com_o_contrato():
+    # Os mesmos limiares de src/contracts.py, usados pela tool e pelo /predict.
     protocolo = next(d["text"] for d in _documentos() if d["id"] == "kb_003")
-    assert "abaixo de 0.5: Aprovar" in protocolo
-    assert "a partir de 0.8: Bloquear" in protocolo
+    assert f"abaixo de {LIMIAR_FRAUDE}: Aprovar" in protocolo
+    assert f"a partir de {LIMIAR_BLOQUEIO}: Bloquear" in protocolo

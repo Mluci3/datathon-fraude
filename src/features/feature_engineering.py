@@ -7,6 +7,8 @@ import pandas as pd
 import pandera.pandas as pa
 from pandera.pandas import Column, DataFrameSchema
 
+from src.contracts import FEATURE_COLS, HORAS_NOTURNAS, ID_COLS, TARGET_COL
+
 logger = logging.getLogger(__name__)
 
 INPUT_SCHEMA = DataFrameSchema({
@@ -37,28 +39,8 @@ CATEGORY_MAP = {
 CHANNEL_MAP = {"presencial": 0, "online": 1, "app": 2}
 CARD_MAP = {"debito": 0, "credito": 1}
 
-ID_COLS = ["transaction_id", "customer_id"]
-
-FEATURE_COLS = [
-    "amount",
-    "distance_from_home",
-    "velocity_1h",
-    "velocity_24h",
-    "avg_amount_30d",
-    "account_balance",
-    "is_new_device",
-    "time_since_last_txn_min",
-    "failed_txns_last_24h",
-    "ip_risk_score",
-    "amount_ratio",
-    "is_night",
-    "high_velocity",
-    "is_online",
-    "is_credit",
-    "is_urgent",
-    "merchant_category_encoded",
-    "is_fraud",
-]
+# Colunas de saída: IDs, as features do modelo (contrato) e o rótulo.
+OUTPUT_COLS = ID_COLS + FEATURE_COLS + [TARGET_COL]
 
 
 def compute_features(df: pd.DataFrame) -> pd.DataFrame:
@@ -79,7 +61,7 @@ def compute_features(df: pd.DataFrame) -> pd.DataFrame:
 
     # features derivadas existentes
     result["amount_ratio"] = (result["amount"] / result["avg_amount_30d"]).round(4)
-    result["is_night"] = result["hour"].apply(lambda h: 1 if h >= 22 or h <= 6 else 0)
+    result["is_night"] = result["hour"].isin(HORAS_NOTURNAS).astype(int)
     result["high_velocity"] = (result["velocity_1h"] > 3).astype(int)
     result["is_online"] = result["channel"].map(CHANNEL_MAP).apply(lambda x: 1 if x == 1 else 0)
     result["is_credit"] = result["card_type"].map(CARD_MAP)
@@ -91,8 +73,7 @@ def compute_features(df: pd.DataFrame) -> pd.DataFrame:
         (result["time_since_last_txn_min"] < 30)
     ).astype(int)
 
-    final_cols = ID_COLS + FEATURE_COLS
-    result = result[final_cols]
+    result = result[OUTPUT_COLS]
 
     logger.info("Features: %d colunas, %d linhas.", len(result.columns), len(result))
     return result

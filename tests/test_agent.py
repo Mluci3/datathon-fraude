@@ -315,7 +315,7 @@ def test_explain_saida_invalida_vira_erro_interno(monkeypatch):
 
 
 @pytest.mark.skipif(
-    not (os.path.exists("models/champion_v3.joblib") and os.path.exists("data/processed/features.csv")),
+    not (os.path.exists("models/champion.joblib") and os.path.exists("data/processed/features.csv")),
     reason="modelo ou dados não disponíveis no ambiente CI",
 )
 def test_explain_com_modelo_real():

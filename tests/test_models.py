@@ -225,8 +225,12 @@ def test_dvc_yaml_aponta_para_arquivos_existentes():
         estagios = yaml.safe_load(f)["stages"]
     assert list(estagios) == ["generate", "features", "train"]
     for nome, estagio in estagios.items():
-        script = estagio["cmd"].split()[1]
+        partes = estagio["cmd"].split()
+        # Os estágios rodam como módulo (`python -m src.x.y`), para importar src.contracts.
+        assert partes[1] == "-m", f"{nome}: rode como módulo (python -m)"
+        script = partes[2].replace(".", "/") + ".py"
         assert os.path.exists(script), f"{nome}: {script} não existe"
+        assert script in estagio["deps"], f"{nome}: {script} fora das dependências"
         for dep in estagio["deps"]:
             if dep.startswith("src/"):
                 assert os.path.exists(dep), f"{nome}: dependência {dep} não existe"

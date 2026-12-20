@@ -3,7 +3,7 @@ Treino do XGBoost champion.
 
 A receita (split, hiperparâmetros e métricas) fica em `fit_champion`, usada por dois caminhos:
 - `train_xgboost`: treina e registra o run no MLflow (`make train`);
-- `export_champion`: treina e grava `models/champion_v3.joblib` + `metrics/champion.json`,
+- `export_champion`: treina e grava `models/champion.joblib` + `metrics/champion.json`,
   sem MLflow — é o estágio `train` do pipeline DVC (`dvc repro`).
 
 Com `data/processed/features.csv` gerado pelo pipeline, o modelo exportado é idêntico ao
@@ -23,15 +23,14 @@ from sklearn.metrics import f1_score, precision_score, recall_score, roc_auc_sco
 from sklearn.model_selection import train_test_split
 from xgboost import XGBClassifier
 
+from src.contracts import FEATURE_COLS, METRICS_PATH, MODEL_PATH, TARGET_COL
+
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 MLFLOW_URI = os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5001")
 EXPERIMENT_NAME = "datathon-fraude"
-ID_COLS = ["transaction_id", "customer_id"]
-MODEL_PATH = "models/champion_v3.joblib"
-METRICS_PATH = "metrics/champion.json"
 
 
 def fit_champion(df: pd.DataFrame) -> tuple[XGBClassifier, dict, dict]:
@@ -41,8 +40,8 @@ def fit_champion(df: pd.DataFrame) -> tuple[XGBClassifier, dict, dict]:
     Returns:
         (modelo, parâmetros, métricas no conjunto de teste)
     """
-    X = df.drop(columns=ID_COLS + ["is_fraud"])
-    y = df["is_fraud"]
+    X = df[FEATURE_COLS]
+    y = df[TARGET_COL]
 
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.2, random_state=42, stratify=y

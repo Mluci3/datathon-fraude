@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse
 from langchain_core.callbacks import BaseCallbackHandler
 from pydantic import BaseModel, ValidationError
 
+from src.contracts import acao_sugerida, classificacao
 from src.guardrails import InputGuardrail, OutputGuardrail
 from src.guardrails.tool_schemas import TransactionIdInput
 from src.serving.security import chat_rate_limit, cors_origins, rate_limit, require_api_key
@@ -222,26 +223,19 @@ def predict(request: PredictRequest):
     except ValidationError:
         raise HTTPException(status_code=422, detail="transaction_id inválido: use o formato TXN_ seguido de 6 dígitos.")
 
-    FEATURE_COLS = [
-        "amount", "distance_from_home", "velocity_1h", "velocity_24h",
-        "avg_amount_30d", "account_balance", "is_new_device",
-        "time_since_last_txn_min", "failed_txns_last_24h", "ip_risk_score",
-        "amount_ratio", "is_night", "high_velocity", "is_online",
-        "is_credit", "is_urgent", "merchant_category_encoded",
-    ]
-
-    script = f"""
+    script = """
 import joblib, pandas as pd, json, sys
-model = joblib.load('models/champion_v3.joblib')
-FEATURE_COLS = {FEATURE_COLS}
+sys.path.insert(0, '.')
+from src.contracts import FEATURE_COLS, MODEL_PATH
+model = joblib.load(MODEL_PATH)
 df = pd.read_csv('data/processed/features.csv')
 row = df[df['transaction_id'] == sys.argv[1]]
 if row.empty:
-    print(json.dumps({{"error": "not_found"}}))
+    print(json.dumps({"error": "not_found"}))
     sys.exit(0)
 X = row.iloc[0][FEATURE_COLS]
 score = float(model.predict_proba([X])[0][1])
-print(json.dumps({{"score": round(score, 4)}}))
+print(json.dumps({"score": round(score, 4)}))
 """
 
     try:
@@ -261,12 +255,8 @@ print(json.dumps({{"score": round(score, 4)}}))
             )
 
         score = data["score"]
-        prediction = "FRAUDE" if score >= 0.5 else "LEGITIMA"
-        action = (
-            "BLOQUEAR" if score >= 0.8
-            else "REVISAR" if score >= 0.5
-            else "APROVAR"
-        )
+        prediction = classificacao(score)
+        action = acao_sugerida(score)
 
         return PredictResponse(
             transaction_id=transaction_id,

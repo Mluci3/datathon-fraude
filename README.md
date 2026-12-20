@@ -107,7 +107,7 @@ Documentação detalhada: [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md) · [`docs/S
 flowchart LR
     subgraph OFF["Pipeline DVC (offline, sem MLflow)"]
         GEN["Gerador sintético<br/>10.000 transações, seed 42"] --> FEAT["Features<br/>validadas com Pandera"] --> TRAIN["Treino XGBoost"]
-        TRAIN --> JOB[("models/champion_v3.joblib<br/>metrics/champion.json")]
+        TRAIN --> JOB[("models/champion.joblib<br/>metrics/champion.json")]
     end
 
     subgraph DOCKER["docker compose"]
@@ -188,7 +188,7 @@ cp .env.example .env
 make pipeline
 ```
 
-Os dados e o modelo não ficam no git: o pipeline (`dvc.yaml`) os gera a partir do código, de forma determinística (seed 42). O `dvc.lock` registra o hash de cada etapa, e o CI roda `make repro-check`, que refaz tudo do zero e falha se algum hash ou métrica divergir. O `models/champion_v3.joblib` gerado é idêntico ao registrado como `fraud-detector-champion` v3 no MLflow.
+Os dados e o modelo não ficam no git: o pipeline (`dvc.yaml`) os gera a partir do código, de forma determinística (seed 42). O `dvc.lock` registra o hash de cada etapa, e o CI roda `make repro-check`, que refaz tudo do zero e falha se algum hash ou métrica divergir. O `models/champion.joblib` gerado é idêntico ao registrado como `fraud-detector-champion` v3 no MLflow.
 
 As dependências do `pyproject.toml` são separadas por uso: o núcleo tem só o que a API e o agente usam em execução (é o que vai para a imagem Docker da API); os extras `pipeline` (DVC, Pandera), `ml` (PyTorch, SHAP) e `analysis` (Evidently, RAGAS, EDA) cobrem o resto, e `dev` inclui todos eles.
 
@@ -396,7 +396,7 @@ datathon-fraude/
 │   └── *_results.json, *.csv    # Resultados da Run 3 (abril/2026) e relatório de drift
 ├── metrics/champion.json        # Métricas do champion geradas pelo pipeline
 ├── models/
-│   └── champion_v3.joblib       # Modelo champion (gerado por `make pipeline`)
+│   └── champion.joblib          # Modelo champion (gerado por `make pipeline`)
 ├── notebooks/
 │   ├── 01_eda.ipynb             # EDA em notebook
 │   ├── run_eda.py               # EDA em script (gera docs/eda_*.png e o relatório)
