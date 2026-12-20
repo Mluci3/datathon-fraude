@@ -1,0 +1,82 @@
+{
+  "canal_online": {
+    "pct_das_fraudes": 0.5,
+    "pct_das_legitimas": 0.298776,
+    "taxa_fraude_com_madrugada_e_device_novo": 0.833333,
+    "taxa_fraude_entretenimento_varejo": 0.906977
+  },
+  "dataset": {
+    "n_fraudes": 200,
+    "n_transacoes": 10000,
+    "taxa_fraude": 0.02,
+    "taxa_legitima": 0.98,
+    "versao": "enriched-v2"
+  },
+  "device_novo": {
+    "pct_das_fraudes": 0.845
+  },
+  "distancia": {
+    "media_km_fraudes": 80.7155
+  },
+  "is_urgent": {
+    "correlacao_fraude": 0.769803,
+    "maior_correlacao_do_dataset": true
+  },
+  "limiares": {
+    "bloqueio": 0.8,
+    "fraude": 0.5
+  },
+  "madrugada": {
+    "n_fraudes": 158,
+    "taxa_fraude": 0.319192,
+    "taxa_fraude_resto_do_dia": 0.004419
+  },
+  "modelo": {
+    "importancias": {
+      "account_balance": 0.000128,
+      "amount": 0.002584,
+      "amount_ratio": 0.002313,
+      "avg_amount_30d": 0.000158,
+      "distance_from_home": 0.004371,
+      "failed_txns_last_24h": 0.00193,
+      "high_velocity": 0.0,
+      "ip_risk_score": 0.041664,
+      "is_credit": 0.0,
+      "is_new_device": 0.001185,
+      "is_night": 0.001149,
+      "is_online": 0.0,
+      "is_urgent": 0.001559,
+      "merchant_category_encoded": 0.000191,
+      "time_since_last_txn_min": 0.936651,
+      "velocity_1h": 0.000629,
+      "velocity_24h": 0.005489
+    },
+    "max_depth": 6,
+    "metricas": {
+      "auc": 1.0,
+      "f1": 0.9877,
+      "n_features": 17,
+      "n_samples_test": 2000,
+      "n_samples_train": 8000,
+      "precision": 0.9756,
+      "recall": 1.0
+    },
+    "n_estimators": 300
+  },
+  "regras": {
+    "deslocamento_impossivel_min": 15,
+    "distancia_suspeita_km": 50,
+    "ip_risco_alto": 0.7,
+    "madrugada_fim": 6,
+    "madrugada_inicio": 0,
+    "tentativas_falhas_alto": 2,
+    "urgente_max_min": 30,
+    "valor_x_media_alto": 5,
+    "valor_x_media_moderado": 3,
+    "velocity_1h_alta": 3
+  },
+  "valor": {
+    "pct_legitimas_acima_x_media_moderado": 0.218571,
+    "taxa_fraude_acima_x_media_alto": 0.111111
+  }
+}

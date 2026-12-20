@@ -1,6 +1,6 @@
 # System Card — datathon-fraude
 
-**Versão do documento:** 1.8  
+**Versão do documento:** 1.9  
 **Data:** Abril de 2026, revisado em dezembro de 2026  
 **Autora:** Maria L F de Araujo — Turma 6MLET, FIAP/PosTech  
 **Repositório:** github.com/Mluci3/datathon-fraude  
@@ -145,6 +145,10 @@ O agente utiliza a arquitetura **ReAct** (Reasoning + Acting) via LangChain, ope
 ### 5.2 Features
 
 O dataset `enriched-v2` contém features de transações financeiras incluindo valor, horário, categoria do merchant, localização e histórico comportamental do cliente (sintético). As features base são sorteadas diretamente por `src/data/synthetic_generator.py`, com distribuições diferentes para fraude e legítima; as derivadas (`amount_ratio`, `is_night`, `high_velocity`, `is_online`, `is_credit`, `is_urgent`, `merchant_category_encoded`) são calculadas em `src/features/feature_engineering.py`, com validação de schema por Pandera. As duas etapas são estágios do pipeline DVC.
+
+### 5.3 Fatos derivados, knowledge base e regras
+
+O último estágio do pipeline (`src/data/derived_facts.py`) calcula, a partir dos dados, do modelo e das métricas, os números que o agente cita pelo RAG: taxa de fraude na madrugada e no resto do dia, participação de device novo e do canal online, combinações das regras, distância média das fraudes, correlação do `is_urgent`, importâncias globais e métricas do champion. O resultado (`data/facts/fatos.json`) é versionado no git. A knowledge base (`data/knowledge_base/knowledge_base.json`) e as regras (`data/rules/fraud_rules.json`) usam marcadores preenchidos com esses fatos na indexação (`src/agent/conhecimento.py`); os limiares das regras vêm de `src/contracts.py`. Testes garantem que nenhum percentual, distância ou valor decimal está escrito à mão nos textos e que as afirmações qualitativas ("a mais alta do dataset", "dominante") continuam valendo para os dados atuais. A madrugada das regras (0h às 6h59) ainda difere da janela do `is_night` (22h às 6h59); o alinhamento muda o modelo e fica para o gerador v2.
 
 ---
 
@@ -360,3 +364,4 @@ As principais decisões de gap que impactam este System Card:
 | 1.6 | Dezembro/2026 | Modelo do agente corrigido para Gemini 3.5 Flash-Lite: o Google redireciona o `gemini-2.5-flash` desde 01/12/2026, então as rodadas e o red team de dezembro rodaram nele |
 | 1.7 | Dezembro/2026 | "Bloquear imediatamente" corrigido na knowledge base e no prompt (seção 6.4) |
 | 1.8 | Dezembro/2026 | Modelo em `models/champion.joblib`; features e limiares em `src/contracts.py` |
+| 1.9 | Dezembro/2026 | Seção 5.3: fatos derivados; knowledge base e regras sem números escritos à mão |

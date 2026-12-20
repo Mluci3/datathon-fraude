@@ -108,6 +108,7 @@ flowchart LR
     subgraph OFF["Pipeline DVC (offline, sem MLflow)"]
         GEN["Gerador sintético<br/>10.000 transações, seed 42"] --> FEAT["Features<br/>validadas com Pandera"] --> TRAIN["Treino XGBoost"]
         TRAIN --> JOB[("models/champion.joblib<br/>metrics/champion.json")]
+        JOB --> FACTS[("Fatos derivados<br/>data/facts/fatos.json")]
     end
 
     subgraph DOCKER["docker compose"]
@@ -189,6 +190,8 @@ make pipeline
 ```
 
 Os dados e o modelo não ficam no git: o pipeline (`dvc.yaml`) os gera a partir do código, de forma determinística (seed 42). O `dvc.lock` registra o hash de cada etapa, e o CI roda `make repro-check`, que refaz tudo do zero e falha se algum hash ou métrica divergir. O `models/champion.joblib` gerado é idêntico ao registrado como `fraud-detector-champion` v3 no MLflow.
+
+A última etapa calcula os **fatos derivados** (`data/facts/fatos.json`, versionado no git): taxas de fraude por horário, canal e device, distâncias, importâncias e métricas do modelo, e os parâmetros das regras (`src/contracts.py`). A knowledge base e as regras de fraude não têm números escritos à mão: usam marcadores (por exemplo, `{madrugada.taxa_fraude|pct1}`) preenchidos com esses fatos na indexação do RAG. Quando os dados mudam, `dvc repro` recalcula os fatos e `make rag-index ARGS="--only rules kb"` reindexa os textos com os números novos. Um teste falha se algum percentual, distância ou valor decimal for escrito direto no texto.
 
 As dependências do `pyproject.toml` são separadas por uso: o núcleo tem só o que a API e o agente usam em execução (é o que vai para a imagem Docker da API); os extras `pipeline` (DVC, Pandera), `ml` (PyTorch, SHAP) e `analysis` (Evidently, RAGAS, EDA) cobrem o resto, e `dev` inclui todos eles.
 
@@ -380,7 +383,9 @@ datathon-fraude/
 │   └── model_config.yaml        # Registro dos hiperparâmetros e critérios de promoção (documentação; não é lido pelo código)
 ├── data/
 │   ├── golden_set/              # 25 pares pergunta/resposta para a avaliação RAGAS
-│   ├── knowledge_base/          # 11 documentos conceituais do domínio de fraude (RAG)
+│   ├── facts/fatos.json         # Fatos derivados dos dados e do modelo (gerado pelo pipeline, versionado)
+│   ├── knowledge_base/          # 11 documentos conceituais do domínio de fraude (RAG), com marcadores
+│   ├── rules/                   # 10 regras de fraude (RAG), com marcadores
 │   ├── processed/               # Features (gerado por `make pipeline`)
 │   └── raw/                     # Transações sintéticas (gerado por `make pipeline`)
 ├── docker/
@@ -388,7 +393,7 @@ datathon-fraude/
 │   └── mlflow/Dockerfile        # Servidor MLflow 3.18
 ├── docker-compose.yml           # Chroma + MLflow (+ API no perfil `api`)
 ├── docs/                        # Documentação de governança (ver tabela abaixo) e gráficos da EDA
-├── dvc.yaml / dvc.lock          # Pipeline reproduzível: generate → features → train
+├── dvc.yaml / dvc.lock          # Pipeline reproduzível: generate → features → train → facts
 ├── evaluation/
 │   ├── ragas_eval.py            # Avaliação RAGAS (4 métricas)
 │   ├── llm_judge.py             # LLM-as-Judge (3 critérios, 10 perguntas)

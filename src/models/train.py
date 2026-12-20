@@ -23,7 +23,7 @@ from sklearn.metrics import f1_score, precision_score, recall_score, roc_auc_sco
 from sklearn.model_selection import train_test_split
 from xgboost import XGBClassifier
 
-from src.contracts import FEATURE_COLS, METRICS_PATH, MODEL_PATH, TARGET_COL
+from src.contracts import DATASET_VERSAO, FEATURE_COLS, METRICS_PATH, MODEL_PATH, TARGET_COL
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
@@ -106,7 +106,7 @@ def train_xgboost(df: pd.DataFrame) -> str:
         mlflow.log_params(params)
         mlflow.log_param("n_features", metrics["n_features"])
         mlflow.log_param("n_samples_train", metrics["n_samples_train"])
-        mlflow.log_param("dataset_version", "enriched-v2")
+        mlflow.log_param("dataset_version", DATASET_VERSAO)
         mlflow.set_tag("model_name", "xgboost-fraud-detector")
         mlflow.set_tag("model_version", "2.0.0")
         mlflow.set_tag("model_type", "classification")

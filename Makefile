@@ -27,7 +27,7 @@ pipeline:
 # Refaz o pipeline do zero e falha se algum hash ou métrica divergir do que está versionado.
 repro-check:
 	dvc repro --force
-	git diff --exit-code -- dvc.lock metrics/
+	git diff --exit-code -- dvc.lock metrics/ data/facts/
 
 # Treina e registra o run no MLflow (precisa do servidor em MLFLOW_TRACKING_URI).
 train:

@@ -1,4 +1,4 @@
-# Pipeline de dados e modelo: gerador sintético (seed 42) → features → champion.
+# Pipeline de dados e modelo: gerador sintético (seed 42) → features → champion → fatos derivados.
 # `dvc repro` refaz só o que mudou; o dvc.lock registra o hash de cada entrada e saída.
 # A cadeia é determinística: o CI roda o pipeline do zero e confere se os hashes batem com o lock.
 stages:
@@ -28,4 +28,19 @@ stages:
       - models/champion.joblib
     metrics:
       - metrics/champion.json:
+          cache: false
+
+  # Fatos derivados dos dados e do modelo (números citados na knowledge base e nas regras).
+  # Versionado no git (cache: false) para que cada mudança de número apareça no diff.
+  facts:
+    cmd: python -m src.data.derived_facts
+    deps:
+      - src/data/derived_facts.py
+      - src/contracts.py
+      - data/raw/transactions.csv
+      - data/processed/features.csv
+      - models/champion.joblib
+      - metrics/champion.json
+    outs:
+      - data/facts/fatos.json:
           cache: false

@@ -5,6 +5,29 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.12.0] — Dezembro/2026 — Fatos derivados
+
+Segunda etapa da fase A: os números citados pelo agente via RAG passam a ser calculados a partir dos dados, e não escritos à mão.
+
+### Adicionado
+- Estágio `facts` no pipeline DVC (`src/data/derived_facts.py`): calcula taxas de fraude por horário, canal e device, distância média, valor em relação à média, correlação do `is_urgent`, importâncias e métricas do champion, e grava `data/facts/fatos.json` (versionado; o CI confere que o arquivo reproduzido é igual ao do git)
+- `src/agent/conhecimento.py`: preenche os marcadores dos textos (`{madrugada.taxa_fraude|pct1}`) com os fatos
+- `data/rules/fraud_rules.json`: as 10 regras saíram do código de `rag_pipeline.py`
+- Parâmetros das regras em `src/contracts.py` (30 min, 0.7 de IP, 2 tentativas falhas, 50 km, 3 por hora, 5x e 3x a média, 15 min) e definição de madrugada (0h às 6h59); `is_urgent` e `high_velocity` usam os mesmos parâmetros
+- Testes: cálculo dos fatos num cenário conhecido, `fatos.json` igual ao recalculado dos dados, nenhum número escrito à mão na KB e nas regras, afirmações qualitativas conferidas contra os fatos
+
+### Alterado
+- KB e regras com marcadores. Os valores renderizados reproduzem os atuais, com mais precisão onde o texto arredondava: device novo em 84,5% das fraudes (era "85%"), distância média de 81 km ("80km"), 90,7% de fraude em entretenimento e varejo online na madrugada com device novo ("mais de 90%")
+- `rule_001`: "85% dos casos de fraude por roubo de credenciais" virou "84,5% das fraudes do histórico" — o número é a fração de todas as fraudes
+- `kb_008` não repete mais versões e métricas do Model Registry (vêm da tool); cita as métricas do champion gerado pelo pipeline
+- `kb_011` declara que a importância é global (a mesma para todas as transações) e não explica um caso específico
+- `kb_007` não cita mais o exemplo fixo da TXN_009930
+- CI também roda quando só arquivos de `data/` mudam (antes, uma mudança só na KB não disparava os testes)
+
+Dados, features, métricas e modelo continuam com os mesmos hashes.
+
+---
+
 ## [1.11.0] — Dezembro/2026 — Contratos únicos
 
 Primeira etapa da reconstrução da base de dados (fase A): uma fonte única para os fatos que o pipeline, o modelo, a API e o agente compartilham. Sem mudança de comportamento.
