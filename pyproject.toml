@@ -18,7 +18,7 @@ dependencies = [
     # mlflow
     "mlflow>=3.18,<4",                 # 3.18 corrige path traversal no FileStore e webhooks sem autenticação
 
-    # llm e agente — Gemini 2.5 Flash via LangChain 1.x
+    # llm e agente — Gemini 3.5 Flash-Lite via LangChain 1.x
     # Mínimos = primeiras versões sem as vulnerabilidades apontadas pelo pip-audit.
     "langchain-core>=1.2.22,<2",
     "langchain-classic>=1.0,<2",       # AgentExecutor + create_tool_calling_agent

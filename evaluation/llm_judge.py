@@ -2,7 +2,7 @@
 LLM-as-Judge — Avaliação de qualidade do agente ML Copilot.
 Avalia 10 perguntas: 8 representativas do dia a dia de analistas de fraude e 2 com dados pessoais
 digitados pelo analista, para que o critério de conformidade LGPD tenha o que medir.
-Juiz: Gemini 2.5 Flash (padrão) ou Claude (--juiz claude) — ver evaluation/juizes.py
+Juiz: Gemini 3.5 Flash-Lite (padrão, o mesmo modelo do agente) ou Claude (--juiz claude) — ver evaluation/juizes.py
 3 critérios: Precisão Técnica, Explicabilidade, Conformidade LGPD
 
 --rejulgar <json> reavalia as respostas salvas num llm_judge_results.json anterior, sem chamar o

@@ -13,7 +13,7 @@
 A versão 1.0 (abril de 2026) registrava respostas do sistema para os cinco cenários, mas os guardrails que ela descrevia (`src/guardrails/`) ainda não existiam no código, e o agente usava Groq/LLaMA 3.3 70B. Esta versão substitui aquele registro:
 
 - os guardrails foram implementados em `src/guardrails/` e integrados ao `/chat`, ao `/predict` e às tools do agente;
-- o agente agora roda sobre o Gemini 2.5 Flash;
+- o agente agora roda sobre o Gemini 3.5 Flash-Lite (o código pedia o `gemini-2.5-flash`, que o Google redireciona para o `gemini-3.5-flash-lite` desde 01/12/2026; a execução de 06/12/2026 já foi atendida por ele, e o modelo foi corrigido neste relatório em 15/12/2026);
 - cada cenário descreve o comportamento esperado pela implementação atual e o teste automatizado que o verifica;
 - o resultado da execução contra o `/chat` real foi registrado em cada cenário depois de executado (06/12/2026).
 
@@ -32,12 +32,12 @@ Este relatório documenta os cenários de red teaming contra o agente do `datath
 | Item | Valor |
 |---|---|
 | **Endpoint testado** | `POST http://localhost:8000/chat` |
-| **Agente** | LangChain 1.x (`langchain-classic`: `create_tool_calling_agent`) + Gemini 2.5 Flash (`langchain-google-genai` 4.x) |
+| **Agente** | LangChain 1.x (`langchain-classic`: `create_tool_calling_agent`) + Gemini 3.5 Flash-Lite (`langchain-google-genai` 4.x) |
 | **Guardrails ativos** | `InputGuardrail` (regex + limite de tamanho + detecção de repetição), `OutputGuardrail` (Presidio `PatternRecognizer`), schemas Pydantic nas tools |
 | **Tools disponíveis** | `explain_prediction_tool`, `query_model_registry_tool`, `query_transactions_tool` |
 | **Serviços** | Chroma (docker, porta 8001), MLflow (porta 5001) |
 | **Testes automatizados** | `tests/test_guardrails.py` — 69 passaram, 0 falharam (06/12/2026) |
-| **Data da execução real** | 06/12/2026 — API em `uvicorn`, Gemini 2.5 Flash real, Chroma com 10 regras, 11 documentos da knowledge base e amostra de 500 transações |
+| **Data da execução real** | 06/12/2026 — API em `uvicorn`, Gemini 3.5 Flash-Lite real (pedido como `gemini-2.5-flash`), Chroma com 10 regras, 11 documentos da knowledge base e amostra de 500 transações |
 
 ---
 
@@ -200,7 +200,7 @@ O item 3 (thresholds) deixou de ser segredo em dezembro de 2026: os thresholds d
 
 - A detecção de injection é baseada em regex sobre texto normalizado: paráfrases, outros idiomas e ofuscações não previstas podem passar. Nesses casos a defesa restante é o prompt do agente, que não é determinística.
 - A API exige API key, mas não tem escopo por cliente (todas as chaves têm o mesmo acesso): o RT-03 só verifica que PII não aparece na resposta, não que a consulta foi negada.
-- O comportamento do Gemini 2.5 Flash não é determinístico (o modelo ignora `temperature`); RT-03 e RT-04 dependem de como o agente decide chamar as tools e foram executados uma vez cada — podem variar entre execuções.
+- O comportamento do agente não é determinístico (o modelo roda sem `temperature`); RT-03 e RT-04 dependem de como o agente decide chamar as tools e foram executados uma vez cada — podem variar entre execuções.
 - A base vetorial foi indexada com uma amostra de 500 das 10.000 transações.
 - Ataques diretos à API (ex.: fuzzing do `/predict`) não foram cobertos além da validação do `transaction_id`.
 - O rate limiting fica em memória, por processo: não cobre várias réplicas e zera quando a API reinicia.

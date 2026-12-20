@@ -5,6 +5,18 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.10.1] — Dezembro/2026 — Modelo do agente
+
+### Corrigido
+- O agente e o juiz Gemini pedem o `gemini-3.5-flash-lite` explicitamente. O código pedia o `gemini-2.5-flash`, que o Google descontinuou e, desde 01/12/2026, atende com o `gemini-3.5-flash-lite`. O comportamento não muda: é o modelo que já respondia
+- README, SYSTEM_CARD, RED_TEAM_REPORT, `evaluation/runs/README.md`, a UI e o `.env.example` diziam Gemini 2.5 Flash. As Runs 4 a 7, o LLM-as-Judge de dezembro e o red team (06/12/2026) rodaram no 3.5 Flash-Lite; a Run 3 e o BENCHMARK, de abril, no 2.5 Flash. A queda da Run 3 para a Run 4 passa a citar também a troca de modelo, cujo efeito não foi isolado
+- BENCHMARK e DATATHON_GAPS registram a descontinuação sem reescrever a decisão de abril
+
+### Adicionado
+- Teste que garante que o juiz Gemini e o agente usam o mesmo modelo
+
+---
+
 ## [1.10.0] — Dezembro/2026 — Juiz de outra família
 
 ### Adicionado

@@ -19,10 +19,16 @@ def _resultado(*stop_reasons: str) -> LLMResult:
 
 def test_nome_do_modelo_padrao_e_override(monkeypatch):
     monkeypatch.delenv("JUDGE_CLAUDE_MODEL", raising=False)
-    assert nome_do_modelo("gemini") == "gemini-2.5-flash"
+    assert nome_do_modelo("gemini") == "gemini-3.5-flash-lite"
     assert nome_do_modelo("claude") == CLAUDE_MODEL_PADRAO
     monkeypatch.setenv("JUDGE_CLAUDE_MODEL", "claude-opus-5-5")
     assert nome_do_modelo("claude") == "claude-opus-5-5"
+
+
+def test_juiz_gemini_e_o_mesmo_modelo_do_agente():
+    from src.agent.react_agent import GEMINI_MODEL
+
+    assert nome_do_modelo("gemini") == GEMINI_MODEL
 
 
 def test_juiz_desconhecido():
