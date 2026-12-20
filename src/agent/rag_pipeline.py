@@ -25,6 +25,8 @@ from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from pydantic import SecretStr
 from tenacity import retry, stop_after_attempt, wait_exponential
 
+from src.agent.conhecimento import carregar_knowledge_base, carregar_regras
+
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -136,19 +138,8 @@ def index_fraud_rules(client: ClientAPI, embedder: GoogleGenerativeAIEmbeddings)
         metadata={"description": "regras e padroes de fraude conhecidos"}
     )
     
-    # As 10 regras completas do seu Datathon
-    rules = [
-        {"id": "rule_001", "text": "Device novo combinado com transação em menos de 30 minutos após acesso é forte indicador de fraude. Dispositivos não reconhecidos são usados em 85% dos casos de fraude por roubo de credenciais."},
-        {"id": "rule_002", "text": "IP com score de risco acima de 0.7 indica origem suspeita. IPs de proxies, VPNs e redes TOR são frequentemente usados por fraudadores para mascarar localização real."},
-        {"id": "rule_003", "text": "Transações realizadas entre 00h e 06h concentram fraude: 31,9% delas são fraude, contra 0,44% no restante do dia. Fraudadores operam na madrugada quando equipes de monitoramento são menores."},
-        {"id": "rule_004", "text": "Mais de 2 tentativas falhas nas últimas 24h antes de uma transação aprovada é padrão clássico de ataque de força bruta em cartões. Risco deve ser escalado imediatamente."},
-        {"id": "rule_005", "text": "Transação realizada a mais de 50km do endereço habitual do cliente sem notificação prévia de viagem é suspeita. Distância média em fraudes confirmadas é de 80km."},
-        {"id": "rule_006", "text": "Velocity acima de 3 transações na mesma hora é anormal. Fraudadores testam cartões clonados com transações pequenas antes de realizar compras de alto valor."},
-        {"id": "rule_007", "text": "Valor acima de 5x a média dos últimos 30 dias do cliente merece atenção, mas sozinho é sinal fraco: 11% dessas transações são fraude, e 22% das legítimas ficam acima de 3x a média. Combine com device novo, IP de risco e horário."},
-        {"id": "rule_008", "text": "Compras em categorias de entretenimento e varejo online à madrugada com device novo combinam múltiplos fatores de risco. Probabilidade de fraude superior a 90%."},
-        {"id": "rule_009", "text": "Transações online com cartão de crédito têm maior incidência de fraude que presenciais. O canal online representa 50% das fraudes mas apenas 30% das transações legítimas."},
-        {"id": "rule_010", "text": "Tempo menor que 15 minutos entre transações consecutivas em localidades diferentes é fisicamente impossível e indica fraude por clonagem de cartão ou roubo de credenciais."}
-    ]
+    # Regras em data/rules/fraud_rules.json, com os números preenchidos pelos fatos derivados.
+    rules = carregar_regras()
 
     texts = [r["text"] for r in rules]
     ids = [r["id"] for r in rules]
@@ -219,7 +210,6 @@ def search_fraud_rules(query: str, client: ClientAPI, embedder: GoogleGenerative
 
 def index_knowledge_base(client: ClientAPI, embedder: GoogleGenerativeAIEmbeddings, path: str = "data/knowledge_base/knowledge_base.json") -> None:
     """Indexa knowledge base conceitual do domínio de fraude."""
-    import json
     try:
         client.delete_collection("knowledge_base")
         logger.info("Coleção antiga de knowledge_base removida.")
@@ -231,8 +221,8 @@ def index_knowledge_base(client: ClientAPI, embedder: GoogleGenerativeAIEmbeddin
         metadata={"description": "conhecimento conceitual do dominio de fraude"}
     )
 
-    with open(path) as f:
-        docs = json.load(f)
+    # Números preenchidos a partir de data/facts/fatos.json (ver src/agent/conhecimento.py).
+    docs = carregar_knowledge_base(path)
 
     texts = [d["text"] for d in docs]
     ids = [d["id"] for d in docs]

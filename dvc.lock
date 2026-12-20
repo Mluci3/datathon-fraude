@@ -21,12 +21,12 @@ stages:
       size: 1481694
     - path: src/contracts.py
       hash: md5
-      md5: a33be2126ea2d3deafdbce5e0ea80f79
-      size: 2561
+      md5: 153b58aa3d24711a6d6aab05f5bc27dc
+      size: 3704
     - path: src/features/feature_engineering.py
       hash: md5
-      md5: 132ec1a56a9d8621ba92ac9c429783d7
-      size: 3600
+      md5: 80c7369952d4602cc081f99a540bdeb9
+      size: 3692
     outs:
     - path: data/processed/features.csv
       hash: md5
@@ -41,12 +41,12 @@ stages:
       size: 848237
     - path: src/contracts.py
       hash: md5
-      md5: a33be2126ea2d3deafdbce5e0ea80f79
-      size: 2561
+      md5: 153b58aa3d24711a6d6aab05f5bc27dc
+      size: 3704
     - path: src/models/train.py
       hash: md5
-      md5: 7a36c101b7f2e4604041cffab859cd00
-      size: 5137
+      md5: d852b55e2dc650cd7416e4a6e0e557ee
+      size: 5154
     outs:
     - path: metrics/champion.json
       hash: md5
@@ -56,3 +56,35 @@ stages:
       hash: md5
       md5: 5b64db871a11f6e86989ecf39d4731c0
       size: 244477
+  facts:
+    cmd: python -m src.data.derived_facts
+    deps:
+    - path: data/processed/features.csv
+      hash: md5
+      md5: a40eddb6f7b65982ab55d9acee2ab2f5
+      size: 848237
+    - path: data/raw/transactions.csv
+      hash: md5
+      md5: 9341c462963ba0d7ab63b6ed9d88801d
+      size: 1481694
+    - path: metrics/champion.json
+      hash: md5
+      md5: c4518097c6263296683b020792d71de2
+      size: 146
+    - path: models/champion.joblib
+      hash: md5
+      md5: 5b64db871a11f6e86989ecf39d4731c0
+      size: 244477
+    - path: src/contracts.py
+      hash: md5
+      md5: 153b58aa3d24711a6d6aab05f5bc27dc
+      size: 3704
+    - path: src/data/derived_facts.py
+      hash: md5
+      md5: f83c85c694d8f487ef68a6a609e5387e
+      size: 5889
+    outs:
+    - path: data/facts/fatos.json
+      hash: md5
+      md5: 0ace20de3aa6b82a122d45318e006eae
+      size: 2000

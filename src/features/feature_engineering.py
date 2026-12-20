@@ -7,7 +7,14 @@ import pandas as pd
 import pandera.pandas as pa
 from pandera.pandas import Column, DataFrameSchema
 
-from src.contracts import FEATURE_COLS, HORAS_NOTURNAS, ID_COLS, TARGET_COL
+from src.contracts import (
+    FEATURE_COLS,
+    HORAS_NOTURNAS,
+    ID_COLS,
+    TARGET_COL,
+    URGENTE_MAX_MIN,
+    VELOCITY_1H_ALTA,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +69,7 @@ def compute_features(df: pd.DataFrame) -> pd.DataFrame:
     # features derivadas existentes
     result["amount_ratio"] = (result["amount"] / result["avg_amount_30d"]).round(4)
     result["is_night"] = result["hour"].isin(HORAS_NOTURNAS).astype(int)
-    result["high_velocity"] = (result["velocity_1h"] > 3).astype(int)
+    result["high_velocity"] = (result["velocity_1h"] > VELOCITY_1H_ALTA).astype(int)
     result["is_online"] = result["channel"].map(CHANNEL_MAP).apply(lambda x: 1 if x == 1 else 0)
     result["is_credit"] = result["card_type"].map(CARD_MAP)
     result["merchant_category_encoded"] = result["merchant_category"].map(CATEGORY_MAP)
@@ -70,7 +77,7 @@ def compute_features(df: pd.DataFrame) -> pd.DataFrame:
     # nova feature — transação urgente: device novo + pouco tempo desde última
     result["is_urgent"] = (
         (result["is_new_device"] == 1) &
-        (result["time_since_last_txn_min"] < 30)
+        (result["time_since_last_txn_min"] < URGENTE_MAX_MIN)
     ).astype(int)
 
     result = result[OUTPUT_COLS]

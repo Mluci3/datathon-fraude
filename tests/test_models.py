@@ -223,7 +223,7 @@ def test_dvc_yaml_aponta_para_arquivos_existentes():
 
     with open("dvc.yaml") as f:
         estagios = yaml.safe_load(f)["stages"]
-    assert list(estagios) == ["generate", "features", "train"]
+    assert list(estagios) == ["generate", "features", "train", "facts"]
     for nome, estagio in estagios.items():
         partes = estagio["cmd"].split()
         # Os estágios rodam como módulo (`python -m src.x.y`), para importar src.contracts.
@@ -237,3 +237,5 @@ def test_dvc_yaml_aponta_para_arquivos_existentes():
     # a saída de cada estágio alimenta o seguinte
     assert estagios["generate"]["outs"][0] in estagios["features"]["deps"]
     assert estagios["features"]["outs"][0] in estagios["train"]["deps"]
+    assert estagios["train"]["outs"][0] in estagios["facts"]["deps"]
+    assert "metrics/champion.json" in estagios["facts"]["deps"]
