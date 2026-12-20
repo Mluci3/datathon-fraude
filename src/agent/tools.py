@@ -17,6 +17,7 @@ from src.agent.rag_pipeline import (
     search_fraud_rules,
     search_similar_transactions,
 )
+from src.contracts import FEATURE_COLS  # noqa: F401 — reexportado para os testes
 from src.guardrails.tool_schemas import (
     ModelNameInput,
     QueryInput,
@@ -30,14 +31,6 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 MLFLOW_URI = os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5001")
-
-FEATURE_COLS = [
-    "amount", "distance_from_home", "velocity_1h", "velocity_24h",
-    "avg_amount_30d", "account_balance", "is_new_device",
-    "time_since_last_txn_min", "failed_txns_last_24h", "ip_risk_score",
-    "amount_ratio", "is_night", "high_velocity", "is_online",
-    "is_credit", "is_urgent", "merchant_category_encoded",
-]
 
 _chroma_client = None
 _embedder = None
@@ -70,13 +63,13 @@ def _explain_prediction_fn(input_str: str) -> str:
 
     try:
         # O ID nunca é interpolado no código: vai como argumento (sys.argv[1]).
-        script = f"""
+        script = """
 import joblib, pandas as pd, json, sys
 sys.path.insert(0, '.')
+from src.contracts import FEATURE_COLS, MODEL_PATH, acao_sugerida, classificacao
 transaction_id = sys.argv[1]
 
-model = joblib.load('models/champion_v3.joblib')
-FEATURE_COLS = {FEATURE_COLS}
+model = joblib.load(MODEL_PATH)
 
 df_raw = pd.read_csv('data/raw/transactions.csv')
 df_feat = pd.read_csv('data/processed/features.csv')
@@ -85,7 +78,7 @@ raw_row = df_raw[df_raw['transaction_id'] == transaction_id]
 feat_row = df_feat[df_feat['transaction_id'] == transaction_id]
 
 if raw_row.empty:
-    print(json.dumps({{"error": "not found"}}))
+    print(json.dumps({"error": "not found"}))
     sys.exit(0)
 
 raw = raw_row.iloc[0].to_dict()
@@ -96,12 +89,12 @@ fraud_score = float(model.predict_proba(X)[0][1])
 importances = model.feature_importances_
 feat_imp = sorted(zip(FEATURE_COLS, importances.tolist()), key=lambda x: x[1], reverse=True)[:4]
 
-result = {{
+result = {
     "transaction_id": transaction_id,
     "customer_id": raw.get("customer_id", "N/A"),
     "fraud_score": round(fraud_score, 4),
-    "prediction": "FRAUDE" if fraud_score >= 0.5 else "LEGITIMA",
-    "action": "BLOQUEAR" if fraud_score >= 0.8 else ("REVISAR" if fraud_score >= 0.5 else "APROVAR"),
+    "prediction": classificacao(fraud_score),
+    "action": acao_sugerida(fraud_score),
     "top_features": [dict(feature=n, importance=round(v,4), value=feat.get(n,"N/A")) for n,v in feat_imp],
     "amount": raw.get("amount", 0),
     "channel": raw.get("channel", "N/A"),
@@ -111,7 +104,7 @@ result = {{
     "ip_risk_score": raw.get("ip_risk_score", 0),
     "failed_txns_last_24h": raw.get("failed_txns_last_24h", 0),
     "distance_from_home": raw.get("distance_from_home", 0),
-}}
+}
 print(json.dumps(result))
 """
         result = subprocess.run(

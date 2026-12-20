@@ -12,7 +12,7 @@ champion:
   algorithm: xgboost
   stage: production
   dataset: enriched-v2
-  artifact: models/champion_v3.joblib
+  artifact: models/champion.joblib
 
   hyperparameters:
     n_estimators: 300

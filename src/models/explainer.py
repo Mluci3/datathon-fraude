@@ -11,19 +11,13 @@ import pandas as pd
 import shap
 from dotenv import load_dotenv
 
+from src.contracts import FEATURE_COLS
+
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 MLFLOW_URI = os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5001")
-
-FEATURE_COLS = [
-    "amount", "distance_from_home", "velocity_1h", "velocity_24h",
-    "avg_amount_30d", "account_balance", "is_new_device",
-    "time_since_last_txn_min", "failed_txns_last_24h", "ip_risk_score",
-    "amount_ratio", "is_night", "high_velocity", "is_online",
-    "is_credit", "is_urgent", "merchant_category_encoded",
-]
 
 
 def load_champion() -> object:

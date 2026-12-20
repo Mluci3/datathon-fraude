@@ -5,6 +5,23 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.11.0] — Dezembro/2026 — Contratos únicos
+
+Primeira etapa da reconstrução da base de dados (fase A): uma fonte única para os fatos que o pipeline, o modelo, a API e o agente compartilham. Sem mudança de comportamento.
+
+### Adicionado
+- `src/contracts.py`: lista de features do modelo, colunas de ID e rótulo, horas noturnas do `is_night`, caminho do modelo e das métricas, limiares de decisão (0.5 e 0.8) e as funções `classificacao` e `acao_sugerida`
+- `tests/test_contracts.py`: limiares nas bordas, módulos usando o contrato e modelo treinado com as features do contrato
+
+### Alterado
+- A lista de features deixou de ser copiada em quatro módulos (feature engineering, tools do agente, explainer e `/predict`); a classificação e a ação sugerida deixaram de ser calculadas em dois lugares. O treino seleciona as features pelo contrato
+- Os scripts executados em subprocesso pela tool e pelo `/predict` não interpolam mais nada no código: importam o contrato
+- `models/champion_v3.joblib` passa a se chamar `models/champion.joblib` (a versão fica no Model Registry e em `metrics/`). Conteúdo idêntico: mesmo hash
+- Estágios do DVC, `make data` e `make train` rodam como módulo (`python -m src...`). O explainer também: `python -m src.models.explainer`
+- `dvc repro --force` reproduz dados, features, métricas e modelo com os mesmos hashes de antes
+
+---
+
 ## [1.10.2] — Dezembro/2026 — Bloqueio como recomendação
 
 ### Corrigido

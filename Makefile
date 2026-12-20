@@ -18,9 +18,9 @@ install:
 	pip install -e ".[dev]"
 
 data:
-	python src/data/synthetic_generator.py
+	python -m src.data.synthetic_generator
 
-# Gera dados, features e o champion (models/champion_v3.joblib) sem MLflow. Só refaz o que mudou.
+# Gera dados, features e o champion (models/champion.joblib) sem MLflow. Só refaz o que mudou.
 pipeline:
 	dvc repro
 
@@ -31,7 +31,7 @@ repro-check:
 
 # Treina e registra o run no MLflow (precisa do servidor em MLFLOW_TRACKING_URI).
 train:
-	python src/models/train.py
+	python -m src.models.train
 
 serve:
 	uvicorn src.serving.app:app --reload --port 8000

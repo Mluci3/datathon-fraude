@@ -29,10 +29,10 @@ df_raw = pd.read_csv('data/raw/transactions.csv')
 df_feat = pd.read_csv('data/processed/features.csv')
 df = df_feat.merge(df_raw[['transaction_id', 'merchant_category']], on='transaction_id', how='left')
 
-FEATURE_COLS = ['amount', 'distance_from_home', 'velocity_1h', 'velocity_24h',
-    'avg_amount_30d', 'account_balance', 'is_new_device', 'time_since_last_txn_min',
-    'failed_txns_last_24h', 'ip_risk_score', 'amount_ratio', 'is_night',
-    'high_velocity', 'is_online', 'is_credit', 'is_urgent', 'merchant_category_encoded']
+import sys  # noqa: E402
+
+sys.path.insert(0, '.')
+from src.contracts import FEATURE_COLS  # noqa: E402
 
 print(f"✅ Dataset: {df.shape[0]:,} transações | {df.shape[1]} colunas")
 
@@ -63,7 +63,7 @@ print("✅ Gráfico 1: distribuição de classes")
 # ─────────────────────────────────────────────
 # 3. Feature importance
 # ─────────────────────────────────────────────
-model = joblib.load('models/champion_v3.joblib')
+model = joblib.load('models/champion.joblib')
 importances = pd.Series(model.feature_importances_, index=FEATURE_COLS).sort_values(ascending=True)
 
 fig, ax = plt.subplots(figsize=(10, 7))

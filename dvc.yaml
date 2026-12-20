@@ -3,27 +3,29 @@
 # A cadeia é determinística: o CI roda o pipeline do zero e confere se os hashes batem com o lock.
 stages:
   generate:
-    cmd: python src/data/synthetic_generator.py
+    cmd: python -m src.data.synthetic_generator
     deps:
       - src/data/synthetic_generator.py
     outs:
       - data/raw/transactions.csv
 
   features:
-    cmd: python src/features/feature_engineering.py
+    cmd: python -m src.features.feature_engineering
     deps:
       - src/features/feature_engineering.py
+      - src/contracts.py
       - data/raw/transactions.csv
     outs:
       - data/processed/features.csv
 
   train:
-    cmd: python src/models/train.py --export
+    cmd: python -m src.models.train --export
     deps:
       - src/models/train.py
+      - src/contracts.py
       - data/processed/features.csv
     outs:
-      - models/champion_v3.joblib
+      - models/champion.joblib
     metrics:
       - metrics/champion.json:
           cache: false

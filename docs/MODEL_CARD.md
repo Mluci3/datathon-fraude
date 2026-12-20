@@ -91,7 +91,7 @@ Com dados reais, `time_since_last_txn_min`, `velocity_24h` e `distance_from_home
 | **F1-Score** | 0.9877 |
 | **Precision** | 0.9756 |
 
-> AUC calculada sobre a probabilidade prevista (`predict_proba`). Versões anteriores desta documentação informavam 0.9997, valor obtido aplicando a AUC sobre a predição binária (0/1), o que a subestima. Recalculado em 06/12/2026 com `models/champion_v3.joblib` na mesma divisão de teste (20%, `random_state=42`, estratificada: 2.000 transações, 40 fraudes); precision, recall e F1 conferem com os valores documentados.
+> AUC calculada sobre a probabilidade prevista (`predict_proba`). Versões anteriores desta documentação informavam 0.9997, valor obtido aplicando a AUC sobre a predição binária (0/1), o que a subestima. Recalculado em 06/12/2026 com `models/champion.joblib` na mesma divisão de teste (20%, `random_state=42`, estratificada: 2.000 transações, 40 fraudes); precision, recall e F1 conferem com os valores documentados.
 
 ### 4.2 Decisão sobre o Threshold
 
@@ -189,7 +189,7 @@ A tool `explain_prediction_tool` do agente roda a inferência num subprocess e r
 A atribuição por transação (valores SHAP via `TreeExplainer`) está em `src/models/explainer.py`, fora do agente. O script explica duas transações de exemplo com o champion v3 carregado do Model Registry (precisa do MLflow no ar):
 
 ```bash
-python src/models/explainer.py
+python -m src.models.explainer
 ```
 
 Para outra transação, a função `explain_prediction(transaction, model)` recebe o dicionário da transação e o modelo.
@@ -207,7 +207,7 @@ Para outra transação, a função `explain_prediction(transaction, model)` rece
 | **Model Registry** | `fraud-detector-champion`, versão 3, tag `stage=production` (sem stage do MLflow). As versões 1 e 2 têm `stage=archived` desde 07/12/2026; antes, as três tinham `stage=production`, o que fazia o agente listar a AUC das três como "em produção" |
 | **Dataset versão** | enriched-v2 (o run registra o nome da versão; os hashes estão no `dvc.lock`) |
 | **Artefatos registrados** | modelo (flavor sklearn), métricas e parâmetros; nenhum outro artefato |
-| **Reprodução** | `make pipeline` gera `models/champion_v3.joblib` com predições idênticas às do modelo v3 do registry (conferido em 06/12/2026) |
+| **Reprodução** | `make pipeline` gera `models/champion.joblib` com predições idênticas às do modelo v3 do registry (conferido em 06/12/2026) |
 
 ---
 
@@ -230,7 +230,7 @@ score = model.predict_proba(transaction_df)[:, 1]
 ```python
 import joblib
 
-model = joblib.load("models/champion_v3.joblib")
+model = joblib.load("models/champion.joblib")
 score = model.predict_proba(transaction_df)[:, 1]
 ```
 

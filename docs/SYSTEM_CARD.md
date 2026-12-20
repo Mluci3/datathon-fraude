@@ -1,6 +1,6 @@
 # System Card — datathon-fraude
 
-**Versão do documento:** 1.7  
+**Versão do documento:** 1.8  
 **Data:** Abril de 2026, revisado em dezembro de 2026  
 **Autora:** Maria L F de Araujo — Turma 6MLET, FIAP/PosTech  
 **Repositório:** github.com/Mluci3/datathon-fraude  
@@ -32,7 +32,7 @@ O sistema opera como um **ML Copilot** — um assistente conversacional para ana
 
 O diagrama atualizado está no [README](../README.md#arquitetura). Em resumo:
 
-- **Pipeline DVC (offline):** gerador sintético → features (Pandera) → treino do XGBoost → `models/champion_v3.joblib` e `metrics/champion.json`. Não usa o MLflow; o registro no MLflow é um passo separado (`make train`).
+- **Pipeline DVC (offline):** gerador sintético → features (Pandera) → treino do XGBoost → `models/champion.joblib` e `metrics/champion.json`. Não usa o MLflow; o registro no MLflow é um passo separado (`make train`).
 - **Serviços (docker compose):** MLflow (tracking + Model Registry) e Chroma (RAG com regras, knowledge base e transações).
 - **API (FastAPI):** `/predict` (score do champion), `/models` (Model Registry), `/chat` (InputGuardrail → agente ReAct com Gemini 3.5 Flash-Lite e 3 tools → OutputGuardrail) e `/ui`, protegidos por API key, rate limiting e CORS.
 - **Fora da API:** drift (Evidently + PSI), RAGAS e LLM-as-Judge, executados como scripts.
@@ -87,7 +87,7 @@ Medida em 07/12/2026 com `pytest --cov=src`: 183 testes passaram, com cobertura 
 
 Os serviços externos são substituídos nos testes: MLflow roda em SQLite temporário; Chroma, o embedder e o Gemini são dublês em memória; o subprocess de inferência é simulado. Assim os testes não dependem de rede nem de chave de API. O que fica sem cobertura são, em sua maioria, os blocos `if __name__ == "__main__"` dos scripts.
 
-O modelo (`models/champion_v3.joblib`) e o `data/processed/features.csv` não são versionados no git: o CI os gera com o pipeline DVC antes dos testes, então os testes de ponta a ponta também rodam lá.
+O modelo (`models/champion.joblib`) e o `data/processed/features.csv` não são versionados no git: o CI os gera com o pipeline DVC antes dos testes, então os testes de ponta a ponta também rodam lá.
 
 #### Ollama → Groq → Gemini 2.5 Flash → Gemini 3.5 Flash-Lite
 O LLM do agente passou por três trocas, as duas primeiras por decisão do projeto. Primeiro, Ollama foi descartado porque o Phi-3 Mini entrava em loop de raciocínio e travava o M1. O Groq com LLaMA 3.3 70B Versatile resolveu a estabilidade, mas o limite diário de 100k tokens esgotava rapidamente com o golden set de 25 perguntas, inviabilizando a avaliação RAGAS. A solução foi migrar para **Google Gemini 2.5 Flash**, que oferece limite mais generoso e integração nativa com os embeddings já utilizados no RAG (`models/gemini-embedding-001`), eliminando dependência de múltiplos provedores.
@@ -95,13 +95,13 @@ O LLM do agente passou por três trocas, as duas primeiras por decisão do proje
 A terceira troca não foi decisão do projeto. O Google descontinuou o `gemini-2.5-flash` e, desde 01/12/2026, atende as chamadas a ele com o `gemini-3.5-flash-lite` ([aviso de descontinuação](https://aistudio.google.com/docs/deprecations)). O código continuou pedindo o 2.5 Flash, e a troca só apareceu na contagem de tokens do rejulgamento de dezembro, que registra o modelo que respondeu. Por isso as Runs 4 a 7, o LLM-as-Judge de dezembro e o red team (seção 7.5) rodaram no 3.5 Flash-Lite; a Run 3 e o BENCHMARK, de abril, no 2.5 Flash. O código agora pede o `gemini-3.5-flash-lite` explicitamente, o mesmo modelo que já respondia.
 
 #### joblib em vez do Model Registry na inferência
-A API e o agente carregam `models/champion_v3.joblib`, gerado pelo pipeline DVC e com predições idênticas às da versão 3 do Model Registry, em vez de `mlflow.pyfunc.load_model`. O carregamento acontece num subprocess novo a cada chamada (cerca de 2 s), por causa do segfault no M1 descrito abaixo; isso custa latência, e manter o modelo carregado num processo persistente é melhoria futura. O Model Registry guarda o modelo no flavor sklearn, não o arquivo `.joblib`.
+A API e o agente carregam `models/champion.joblib`, gerado pelo pipeline DVC e com predições idênticas às da versão 3 do Model Registry, em vez de `mlflow.pyfunc.load_model`. O carregamento acontece num subprocess novo a cada chamada (cerca de 2 s), por causa do segfault no M1 descrito abaixo; isso custa latência, e manter o modelo carregado num processo persistente é melhoria futura. O Model Registry guarda o modelo no flavor sklearn, não o arquivo `.joblib`.
 
 #### Diretório de execução
 Os comandos rodam a partir da raiz do projeto: a API e os testes importam `src.…` a partir dela, e os scripts usam caminhos relativos (`data/`, `models/`). Não é preciso configurar `PYTHONPATH`.
 
 #### SHAP: disponível via `explainer.py`, não no agente
-A explicação por transação com SHAP está em `src/models/explainer.py`: `python src/models/explainer.py` explica duas transações de exemplo com o champion v3 carregado do Model Registry (precisa do MLflow no ar).
+A explicação por transação com SHAP está em `src/models/explainer.py`: `python -m src.models.explainer` explica duas transações de exemplo com o champion v3 carregado do Model Registry (precisa do MLflow no ar).
 
 O agente não usa SHAP. A `explain_prediction_tool` roda a inferência num **subprocess** e retorna o score, as 4 features de maior importância **global** do XGBoost (`feature_importances_`) e os valores dessas features na transação — não é uma atribuição por transação. O subprocess isola a inferência do processo da API; a motivação registrada foi um segfault no M1. Causa confirmada em 06/12/2026 para um caso relacionado: no macOS, com `torch` já importado, o fit multi-thread do XGBoost termina em segfault (runtimes OpenMP diferentes); os testes usam `OMP_NUM_THREADS=1`.
 
@@ -359,3 +359,4 @@ As principais decisões de gap que impactam este System Card:
 | 1.5 | Dezembro/2026 | Resultado do rejulgamento da Run 7 no RAGAS com juiz de outra família (Claude Sonnet 5.5) |
 | 1.6 | Dezembro/2026 | Modelo do agente corrigido para Gemini 3.5 Flash-Lite: o Google redireciona o `gemini-2.5-flash` desde 01/12/2026, então as rodadas e o red team de dezembro rodaram nele |
 | 1.7 | Dezembro/2026 | "Bloquear imediatamente" corrigido na knowledge base e no prompt (seção 6.4) |
+| 1.8 | Dezembro/2026 | Modelo em `models/champion.joblib`; features e limiares em `src/contracts.py` |
