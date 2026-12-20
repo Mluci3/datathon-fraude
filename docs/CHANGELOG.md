@@ -5,6 +5,18 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [1.10.2] — Dezembro/2026 — Bloqueio como recomendação
+
+### Corrigido
+- Knowledge base (`kb_003`, `kb_004`): "Bloquear imediatamente" e "aciona ação BLOQUEAR imediatamente" viraram "Bloquear, depois da validação do analista". O agente repetia a frase em respostas sobre score e ação (limitação registrada na Run 7). Limiares alinhados à tool: Revisar de 0.5 até abaixo de 0.8, Bloquear a partir de 0.8
+- Prompt do agente, regra 5: ao sugerir BLOQUEAR, deixar claro que é recomendação a validar; nunca "imediatamente" ou sem revisão
+- Verificado sem juiz, no `/chat` com a KB reindexada: 0 de 9 respostas com "imediatamente" (antes, 3 de 6 nas Runs 7 e 8)
+
+### Adicionado
+- `tests/test_knowledge_base.py`: IDs únicos, nenhum documento manda bloquear "imediatamente" e o protocolo de decisão usa os mesmos limiares da tool
+
+---
+
 ## [1.10.1] — Dezembro/2026 — Modelo do agente
 
 ### Corrigido
