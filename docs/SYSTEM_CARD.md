@@ -1,6 +1,6 @@
 # System Card — datathon-fraude
 
-**Versão do documento:** 1.6  
+**Versão do documento:** 1.7  
 **Data:** Abril de 2026, revisado em dezembro de 2026  
 **Autora:** Maria L F de Araujo — Turma 6MLET, FIAP/PosTech  
 **Repositório:** github.com/Mluci3/datathon-fraude  
@@ -186,7 +186,7 @@ Por um erro de execução, as Runs 5 e 6 usaram o golden set ainda sem as corre�
 - **Ruído do avaliador:** o Gemini não é determinístico; entre rodadas, a mesma pergunta variou em média 0.12 em answer correctness (até 0.29). Cada rodada foi executada uma vez, e diferenças numa pergunta isolada não são conclusivas.
 - **Listas de casos:** perguntas como "mostre casos de fraude com device novo" ficam entre 0.29 e 0.49: o agente traz casos corretos, mas diferentes dos exemplos da referência.
 - **Run 3 × Run 7:** a Run 3 avaliou 22 perguntas (as descartadas eram das que falhavam) usou referências com erros que coincidiam com a knowledge base da época e rodou no Gemini 2.5 Flash (as Runs 4 a 7, no 3.5 Flash-Lite); as duas não são diretamente comparáveis.
-- **Limitações observadas na Run 7:** em "qual o AUC do modelo em produção?" o agente listou as três versões do champion, porque todas tinham a tag `stage=production` (as versões 1 e 2 foram marcadas como `archived` depois da rodada, sem nova medição); em "o que significa score 1.0?" o agente disse que scores a partir de 0.8 são "classificados como fraude" e devem ser bloqueados "imediatamente" — a classificação começa em 0.5 e o bloqueio é uma recomendação ao analista.
+- **Limitações observadas na Run 7:** em "qual o AUC do modelo em produção?" o agente listou as três versões do champion, porque todas tinham a tag `stage=production` (as versões 1 e 2 foram marcadas como `archived` depois da rodada, sem nova medição); em "o que significa score 1.0?" o agente disse que scores a partir de 0.8 são "classificados como fraude" e devem ser bloqueados "imediatamente" — a classificação começa em 0.5 e o bloqueio é uma recomendação ao analista. A causa estava na knowledge base (`kb_003` e `kb_004` diziam "bloquear imediatamente"); os dois textos e o prompt foram corrigidos em dezembro/2026, e a frase deixou de aparecer em 9 respostas de teste ao `/chat` (verificação sem juiz; efeito nas métricas não medido).
 - **Dados sintéticos:** as referências e as respostas descrevem padrões de um gerador sintético; o padrão de card testing (transações de baixo valor antes de compras grandes) é explicado pelo agente como conceito, mas não existe nos dados.
 
 ### 6.5 LLM-as-Judge
@@ -358,3 +358,4 @@ As principais decisões de gap que impactam este System Card:
 | 1.4 | Dezembro/2026 | Registra o viés de autoavaliação: o juiz do RAGAS e do LLM-as-Judge é o mesmo modelo do agente |
 | 1.5 | Dezembro/2026 | Resultado do rejulgamento da Run 7 no RAGAS com juiz de outra família (Claude Sonnet 5.5) |
 | 1.6 | Dezembro/2026 | Modelo do agente corrigido para Gemini 3.5 Flash-Lite: o Google redireciona o `gemini-2.5-flash` desde 01/12/2026, então as rodadas e o red team de dezembro rodaram nele |
+| 1.7 | Dezembro/2026 | "Bloquear imediatamente" corrigido na knowledge base e no prompt (seção 6.4) |
